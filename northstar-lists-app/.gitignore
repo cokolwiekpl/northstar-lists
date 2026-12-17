@@ -1,0 +1,9 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+# Signing key and its password: keep a copy outside the repository.
+keystore.properties
+keystore/
+.idea/
+*.iml

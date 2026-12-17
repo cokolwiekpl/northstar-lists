@@ -1,0 +1,17 @@
+services:
+  northstar-lists:
+    build: .
+    # Builds the image on every deployment so that "Pull and redeploy" in Portainer
+    # always runs the current code from the repository (unchanged layers come from the cache).
+    pull_policy: build
+    restart: unless-stopped
+    environment:
+      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD (in the .env file or the stack variables in Portainer)}
+    ports:
+      # Local only by default: traffic from the internet should go through an HTTPS reverse proxy (e.g. Caddy).
+      - "${BIND:-127.0.0.1:3002}:3000"
+    volumes:
+      - northstar-lists-data:/data
+
+volumes:
+  northstar-lists-data:

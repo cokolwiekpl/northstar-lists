@@ -1,0 +1,149 @@
+package pl.northstar.lists.data
+
+import androidx.room.withTransaction
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+/**
+ * Reads and changes lists. Changes go to the local database right away (in call order)
+ * and then to the server in the background, so the UI never waits for the network.
+ */
+class Repository(
+    private val db: AppDatabase,
+    private val sync: SyncManager,
+    scope: CoroutineScope,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    private val dao = db.dao()
+    private val writes = Channel<suspend ListsDao.(now: Long) -> Unit>(Channel.UNLIMITED)
+
+    init {
+        scope.launch {
+            for (change in writes) {
+                runCatching { db.withTransaction { dao.change(clock()) } }
+                sync.requestSync()
+            }
+        }
+    }
+
+    val lists: Flow<List<ListEntity>> = dao.observeLists()
+    val history: Flow<List<String>> = dao.observeHistory()
+    val dirtyCount: Flow<Int> = dao.observeDirtyCount()
+
+    fun observeList(id: String): Flow<ListEntity?> = dao.observeList(id)
+    fun observeItems(listId: String): Flow<List<ItemEntity>> = dao.observeItems(listId)
+
+    private fun write(block: suspend ListsDao.(now: Long) -> Unit) {
+        writes.trySend(block)
+    }
+
+    // ---------- lists ----------
+
+    /** A new list goes to the end. */
+    fun createList(name: String) = write { now ->
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return@write
+        upsertList(
+            ListEntity(
+                id = UUID.randomUUID().toString(),
+                name = trimmed,
+                nameAt = now,
+                position = (maxListPosition() ?: 0.0) + 1.0,
+                positionAt = now,
+                dirty = true,
+            ),
+        )
+    }
+
+    fun renameList(id: String, name: String) = write { now ->
+        val trimmed = name.trim()
+        val list = list(id) ?: return@write
+        if (trimmed.isEmpty() || trimmed == list.name) return@write
+        upsertList(list.copy(name = trimmed, nameAt = stamp(list.nameAt, now), dirty = true))
+    }
+
+    fun moveList(id: String, position: Double) = write { now ->
+        val list = list(id) ?: return@write
+        upsertList(list.copy(position = position, positionAt = stamp(list.positionAt, now), dirty = true))
+    }
+
+    fun deleteList(id: String) = write { now ->
+        val list = list(id) ?: return@write
+        upsertList(list.copy(deleted = true, deletedAt = stamp(list.deletedAt, now), dirty = true))
+    }
+
+    // ---------- items ----------
+
+    /**
+     * Adds an item to the top of the list. If the list already has such an item (ignoring case),
+     * that item moves back to the top, unchecked, instead of being duplicated.
+     */
+    fun addItem(listId: String, text: String) = write { now ->
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return@write
+        val top = (minItemPosition(listId) ?: 1.0) - 1.0
+        val existing = items(listId).firstOrNull { it.text.equals(trimmed, ignoreCase = true) }
+        if (existing != null) {
+            upsertItem(
+                existing.copy(
+                    checked = false,
+                    checkedAt = if (existing.checked) stamp(existing.checkedAt, now) else existing.checkedAt,
+                    position = top,
+                    positionAt = stamp(existing.positionAt, now),
+                    dirty = true,
+                ),
+            )
+        } else {
+            upsertItem(
+                ItemEntity(
+                    id = UUID.randomUUID().toString(),
+                    listId = listId,
+                    text = trimmed,
+                    textAt = now,
+                    checkedAt = now,
+                    position = top,
+                    positionAt = now,
+                    dirty = true,
+                ),
+            )
+        }
+    }
+
+    fun editItem(id: String, text: String) = write { now ->
+        val trimmed = text.trim()
+        val item = item(id) ?: return@write
+        if (trimmed.isEmpty() || trimmed == item.text) return@write
+        upsertItem(item.copy(text = trimmed, textAt = stamp(item.textAt, now), dirty = true))
+    }
+
+    fun setChecked(id: String, checked: Boolean) = write { now ->
+        val item = item(id) ?: return@write
+        if (item.checked == checked) return@write
+        upsertItem(item.copy(checked = checked, checkedAt = stamp(item.checkedAt, now), dirty = true))
+    }
+
+    fun moveItem(id: String, position: Double) = write { now ->
+        val item = item(id) ?: return@write
+        upsertItem(item.copy(position = position, positionAt = stamp(item.positionAt, now), dirty = true))
+    }
+
+    fun deleteItem(id: String) = write { now ->
+        val item = item(id) ?: return@write
+        upsertItem(item.copy(deleted = true, deletedAt = stamp(item.deletedAt, now), dirty = true))
+    }
+
+    fun deleteChecked(listId: String) = write { now ->
+        for (item in items(listId)) {
+            if (item.checked) upsertItem(item.copy(deleted = true, deletedAt = stamp(item.deletedAt, now), dirty = true))
+        }
+    }
+
+    fun uncheckAll(listId: String) = write { now ->
+        for (item in items(listId)) {
+            if (item.checked) upsertItem(item.copy(checked = false, checkedAt = stamp(item.checkedAt, now), dirty = true))
+        }
+    }
+}

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Default (English) texts. Every string here must also exist in values-pl/strings.xml. -->
+<resources>
+    <string name="app_name">Lists</string>
+
+    <!-- Shared -->
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="add">Add</string>
+    <string name="delete">Delete</string>
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="more">More</string>
+    <string name="drag_to_reorder">Drag to reorder</string>
+    <string name="offline_banner">Can’t reach the server. Changes will be sent later.</string>
+
+    <!-- Lists screen -->
+    <string name="lists_title">Lists</string>
+    <string name="sync_and_account">Sync and account</string>
+    <string name="new_list">New list</string>
+    <string name="lists_empty">You don’t have any lists yet.\nAdd the first one with the “New list” button.</string>
+    <string name="rename">Rename</string>
+    <string name="rename_list">Rename list</string>
+    <string name="delete_list">Delete list</string>
+    <string name="delete_list_title">Delete the list “%1$s”?</string>
+    <string name="delete_list_text">The list and all its items will disappear from every device.</string>
+
+    <!-- Single list screen -->
+    <string name="list_empty">This list is empty.\nAdd the first item at the bottom of the screen.</string>
+    <string name="delete_checked">Delete checked items</string>
+    <string name="delete_checked_title">Delete checked items?</string>
+    <plurals name="delete_checked_text">
+        <item quantity="one">%1$d checked item will disappear from the list on every device.</item>
+        <item quantity="other">%1$d checked items will disappear from the list on every device.</item>
+    </plurals>
+    <string name="uncheck_all">Uncheck all</string>
+    <string name="edit_item">Edit item</string>
+    <string name="action_check">Check</string>
+    <string name="action_uncheck">Uncheck</string>
+    <string name="action_edit">Edit</string>
+    <string name="add_item_hint">Add item…</string>
+    <string name="add_item">Add item</string>
+
+    <!-- Sync dialog -->
+    <string name="sync_title">Sync</string>
+    <string name="sync_server">Server: %1$s</string>
+    <string name="sync_in_progress">Syncing…</string>
+    <string name="sync_offline">Can’t reach the server.</string>
+    <string name="sync_offline_unsent">Can’t reach the server. Changes waiting to be sent: %1$d.</string>
+    <string name="sync_unsent">Changes waiting to be sent: %1$d.</string>
+    <string name="sync_done">Everything is in sync.</string>
+    <string name="version">Version %1$s</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sign_out">Sign out</string>
+    <string name="sign_out_title">Sign out this device?</string>
+    <string name="sign_out_text">Your lists will be removed from this device but stay on the server.</string>
+    <plurals name="sign_out_unsent">
+        <item quantity="one">Warning: %1$d change hasn’t been sent yet and will be lost.</item>
+        <item quantity="other">Warning: %1$d changes haven’t been sent yet and will be lost.</item>
+    </plurals>
+
+    <!-- Sign-in screen -->
+    <string name="login_title">Connect to your server</string>
+    <string name="login_intro">Enter your server address and the password set in APP_PASSWORD. You only do this once on each device.</string>
+    <string name="server_address">Server address</string>
+    <string name="server_address_hint">lists.example.com</string>
+    <string name="http_warning">The address starts with http://, so your password and lists will travel over the network unencrypted. Only use this on your home network.</string>
+    <string name="password">Password</string>
+    <string name="show">Show</string>
+    <string name="hide">Hide</string>
+    <string name="connect">Connect</string>
+    <string name="connecting">Connecting…</string>
+    <string name="error_not_lists_server">There is no lists server at this address.</string>
+    <string name="error_wrong_password">Wrong password.</string>
+    <string name="error_too_many_attempts">Too many failed attempts. Try again in a few minutes.</string>
+    <string name="error_server">The server responded with error %1$d.</string>
+    <string name="error_unreachable">Couldn’t connect to the server.</string>
+    <string name="error_invalid_url">Invalid server address.</string>
+</resources>

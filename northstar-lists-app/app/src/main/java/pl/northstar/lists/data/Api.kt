@@ -1,0 +1,105 @@
+package pl.northstar.lists.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.sse.EventSource
+import okhttp3.sse.EventSourceListener
+import okhttp3.sse.EventSources
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+
+/** The server responded with an error. The UI shows a translated message based on [code]. */
+class ApiException(val code: Int, message: String) : IOException(message)
+
+/** The address answers, but it is not a Northstar Lists server. */
+class NotListsServerException : IOException("No Northstar Lists server at this address.")
+
+/** Adds https:// when the protocol is missing and strips trailing slashes. */
+fun normalizeUrl(input: String): String {
+    val trimmed = input.trim().trimEnd('/')
+    return if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) trimmed else "https://$trimmed"
+}
+
+class Api {
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+    private val jsonType = "application/json; charset=utf-8".toMediaType()
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .build()
+
+    // The server writes to the stream every 25 s; a minute of silence means the connection is gone.
+    private val streamClient = client.newBuilder().readTimeout(60, TimeUnit.SECONDS).build()
+
+    /** Checks that the address belongs to a server of this app. */
+    suspend fun health(baseUrl: String) {
+        val body = call(Request.Builder().url("$baseUrl/api/health").build())
+        val app = runCatching { json.decodeFromString<HealthResponse>(body).app }.getOrDefault("")
+        if (app != "northstar-lists") throw NotListsServerException()
+    }
+
+    suspend fun login(baseUrl: String, password: String, device: String): LoginResponse =
+        json.decodeFromString(post("$baseUrl/api/login", null, json.encodeToString(LoginRequest(password, device))))
+
+    suspend fun logout(session: Session) {
+        post("${session.url}/api/logout", session.token, "{}")
+    }
+
+    suspend fun sync(session: Session, request: SyncRequest): SyncResponse =
+        json.decodeFromString(post("${session.url}/api/sync", session.token, json.encodeToString(request)))
+
+    /**
+     * Listens for change notifications from the server and returns only once the connection drops.
+     * [onRev] receives the current change number: once after connecting and after every change.
+     * Returns the HTTP status if the server rejected the connection, otherwise null.
+     */
+    suspend fun listen(session: Session, onRev: (Long) -> Unit): Int? = suspendCancellableCoroutine { cont ->
+        val request = Request.Builder()
+            .url("${session.url}/api/events")
+            .header("Authorization", "Bearer ${session.token}")
+            .build()
+        val source = EventSources.createFactory(streamClient).newEventSource(request, object : EventSourceListener() {
+            override fun onEvent(eventSource: EventSource, id: String?, type: String?, data: String) {
+                data.trim().toLongOrNull()?.let(onRev)
+            }
+
+            override fun onClosed(eventSource: EventSource) {
+                if (cont.isActive) cont.resume(null)
+            }
+
+            override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) {
+                if (cont.isActive) cont.resume(response?.code)
+            }
+        })
+        cont.invokeOnCancellation { source.cancel() }
+    }
+
+    private suspend fun post(url: String, token: String?, body: String): String {
+        val request = Request.Builder().url(url).post(body.toRequestBody(jsonType))
+        if (token != null) request.header("Authorization", "Bearer $token")
+        return call(request.build())
+    }
+
+    private suspend fun call(request: Request): String = withContext(Dispatchers.IO) {
+        client.newCall(request).execute().use { response ->
+            val body = response.body.string()
+            if (!response.isSuccessful) {
+                val message = runCatching { json.decodeFromString<ErrorResponse>(body).error }.getOrDefault("")
+                throw ApiException(response.code, message.ifEmpty { "HTTP ${response.code}" })
+            }
+            body
+        }
+    }
+}

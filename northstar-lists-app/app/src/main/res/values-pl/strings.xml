@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Polish texts. Keep the keys in sync with values/strings.xml. -->
+<resources>
+    <string name="app_name">Listy</string>
+
+    <!-- Shared -->
+    <string name="cancel">Anuluj</string>
+    <string name="save">Zapisz</string>
+    <string name="add">Dodaj</string>
+    <string name="delete">Usuń</string>
+    <string name="close">Zamknij</string>
+    <string name="back">Wstecz</string>
+    <string name="more">Więcej</string>
+    <string name="drag_to_reorder">Przeciągnij, aby zmienić kolejność</string>
+    <string name="offline_banner">Brak połączenia z serwerem. Zmiany zostaną wysłane później.</string>
+
+    <!-- Lists screen -->
+    <string name="lists_title">Listy</string>
+    <string name="sync_and_account">Synchronizacja i konto</string>
+    <string name="new_list">Nowa lista</string>
+    <string name="lists_empty">Nie masz jeszcze żadnej listy.\nDodaj pierwszą przyciskiem „Nowa lista”.</string>
+    <string name="rename">Zmień nazwę</string>
+    <string name="rename_list">Zmień nazwę listy</string>
+    <string name="delete_list">Usuń listę</string>
+    <string name="delete_list_title">Usunąć listę „%1$s”?</string>
+    <string name="delete_list_text">Lista zniknie ze wszystkich urządzeń razem z pozycjami.</string>
+
+    <!-- Single list screen -->
+    <string name="list_empty">Lista jest pusta.\nDopisz pierwszą pozycję na dole ekranu.</string>
+    <string name="delete_checked">Usuń odhaczone</string>
+    <string name="delete_checked_title">Usunąć odhaczone pozycje?</string>
+    <plurals name="delete_checked_text">
+        <item quantity="one">%1$d odhaczona pozycja zniknie z listy na wszystkich urządzeniach.</item>
+        <item quantity="few">%1$d odhaczone pozycje znikną z listy na wszystkich urządzeniach.</item>
+        <item quantity="many">%1$d odhaczonych pozycji zniknie z listy na wszystkich urządzeniach.</item>
+        <item quantity="other">%1$d odhaczonej pozycji zniknie z listy na wszystkich urządzeniach.</item>
+    </plurals>
+    <string name="uncheck_all">Odznacz wszystkie</string>
+    <string name="edit_item">Edytuj pozycję</string>
+    <string name="action_check">Odhacz</string>
+    <string name="action_uncheck">Odznacz</string>
+    <string name="action_edit">Edytuj</string>
+    <string name="add_item_hint">Dodaj pozycję…</string>
+    <string name="add_item">Dodaj pozycję</string>
+
+    <!-- Sync dialog -->
+    <string name="sync_title">Synchronizacja</string>
+    <string name="sync_server">Serwer: %1$s</string>
+    <string name="sync_in_progress">Trwa synchronizacja…</string>
+    <string name="sync_offline">Brak połączenia z serwerem.</string>
+    <string name="sync_offline_unsent">Brak połączenia z serwerem. Zmiany czekające na wysłanie: %1$d.</string>
+    <string name="sync_unsent">Zmiany czekające na wysłanie: %1$d.</string>
+    <string name="sync_done">Wszystko zsynchronizowane.</string>
+    <string name="version">Wersja %1$s</string>
+    <string name="sync_now">Synchronizuj</string>
+    <string name="sign_out">Wyloguj</string>
+    <string name="sign_out_title">Wylogować to urządzenie?</string>
+    <string name="sign_out_text">Listy znikną z tego urządzenia, ale zostaną na serwerze.</string>
+    <plurals name="sign_out_unsent">
+        <item quantity="one">Uwaga: %1$d zmiana nie została jeszcze wysłana i przepadnie.</item>
+        <item quantity="few">Uwaga: %1$d zmiany nie zostały jeszcze wysłane i przepadną.</item>
+        <item quantity="many">Uwaga: %1$d zmian nie zostało jeszcze wysłanych i przepadnie.</item>
+        <item quantity="other">Uwaga: %1$d zmiany nie zostało jeszcze wysłanych i przepadnie.</item>
+    </plurals>
+
+    <!-- Sign-in screen -->
+    <string name="login_title">Połącz z serwerem</string>
+    <string name="login_intro">Podaj adres swojego serwera i hasło ustawione w zmiennej APP_PASSWORD. Robisz to raz na każdym urządzeniu.</string>
+    <string name="server_address">Adres serwera</string>
+    <string name="server_address_hint">listy.twojadomena.pl</string>
+    <string name="http_warning">Adres zaczyna się od http://, więc hasło i listy pójdą przez sieć bez szyfrowania. Używaj tego tylko w sieci domowej.</string>
+    <string name="password">Hasło</string>
+    <string name="show">Pokaż</string>
+    <string name="hide">Ukryj</string>
+    <string name="connect">Połącz</string>
+    <string name="connecting">Łączenie…</string>
+    <string name="error_not_lists_server">Pod tym adresem nie ma serwera list.</string>
+    <string name="error_wrong_password">Nieprawidłowe hasło.</string>
+    <string name="error_too_many_attempts">Za dużo nieudanych prób. Spróbuj ponownie za kilkanaście minut.</string>
+    <string name="error_server">Serwer odpowiedział błędem %1$d.</string>
+    <string name="error_unreachable">Nie udało się połączyć z serwerem.</string>
+    <string name="error_invalid_url">Nieprawidłowy adres serwera.</string>
+</resources>

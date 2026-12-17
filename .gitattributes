@@ -1,0 +1,6 @@
+# Consistent line endings on every system (the server runs in a Linux container,
+# gradlew is a shell script).
+* text=auto eol=lf
+# Windows scripts need CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf

@@ -1,0 +1,27 @@
+# Cloudflare Tunnel variant: the server publishes no port on the host and all traffic
+# comes in through the cloudflared container (Cloudflare provides HTTPS).
+# Uses the same volume as docker-compose.yml, so you can switch between them without losing data.
+
+services:
+  northstar-lists:
+    build: .
+    # Builds the image on every deployment so that "Pull and redeploy" in Portainer
+    # always runs the current code from the repository.
+    pull_policy: build
+    restart: unless-stopped
+    environment:
+      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD (in the .env file or the stack variables in Portainer)}
+    volumes:
+      - northstar-lists-data:/data
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set TUNNEL_TOKEN (the tunnel token from the Cloudflare Zero Trust dashboard)}
+    depends_on:
+      - northstar-lists
+
+volumes:
+  northstar-lists-data:

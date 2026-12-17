@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#2F5BD8</color>
+    <color name="launcher_background">#1F2B5C</color>
+    <color name="window_background">#F5F5F1</color>
+
+    <!-- Window background shown briefly at startup; Compose sets up everything else. -->
+    <style name="Theme.NorthstarLists" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:colorAccent">@color/brand</item>
+    </style>
+</resources>
