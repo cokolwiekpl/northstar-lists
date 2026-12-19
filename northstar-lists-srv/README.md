@@ -85,6 +85,7 @@ npm run check                          # type check
 ## Code layout
 
 - `server/app.ts`: HTTP server (`node:http`), sign-in, sync, live notifications.
+- `server/history.ts`: suggestion history: counting uses, corrections from devices, forgetting unused words.
 - `server/db.ts`: SQLite database (built-in `node:sqlite` module) and daily backups.
 - `server/index.ts`: startup from environment variables.
 
@@ -97,7 +98,7 @@ Every request except `health` and `login` needs an `Authorization: Bearer <token
 | `GET /api/health` | Checks that the server is up. |
 | `POST /api/login` | `{password, device}` → `{token, serverId}`. At most 20 failed attempts per 15 minutes. |
 | `POST /api/logout` | Revokes the token. |
-| `POST /api/sync` | `{since, lists, items}` → `{serverId, rev, lists, items}`. Accepts the device's changes and returns rows changed after `since`. |
+| `POST /api/sync` | `{since, lists, items, history}` → `{serverId, rev, lists, items, history}`. Accepts the device's changes and returns rows changed after `since`. |
 | `GET /api/events` | SSE stream: the current change number after connecting and after every change. |
 
 ### How sync works
@@ -105,3 +106,17 @@ Every request except `health` and `login` needs an `Authorization: Bearer <token
 Each device works on its own copy of the data and keeps working offline. Every field of a list or item (name, checked state, order, deletion) has a last-change timestamp. The server merges incoming changes field by field and keeps the newer value, so checking an item on one phone and renaming it on another do not overwrite each other. Deletion is a flag, so it also reaches devices that were offline at the time.
 
 Every change on the server gets the next number (`rev`). A device remembers the last number it has seen and only asks for newer rows.
+
+### Suggestion history
+
+The server keeps one list of words for the suggestions the app shows while typing, shared by all lists and devices. It counts the uses itself, from the items devices sync, so two devices never overwrite each other's numbers. A use is counted when:
+
+- a new item arrives,
+- an item's text changes to a different word,
+- an item is unchecked after staying checked for at least an hour (a quick check and uncheck is treated as a slip).
+
+Words are compared ignoring case and surrounding spaces. Devices keep a copy of the history, so suggestions also work offline, and may only correct a word's text or delete it; both merge by timestamp like the fields of an item. Correcting a word into one that already exists merges the two and adds their uses up. A deleted word comes back when it is entered again later.
+
+A few times a day the server forgets words nobody uses: a word used once goes a month after it was entered, a word used more often a year after its last use. A word that is on some list at the moment is never forgotten.
+
+When a server from before this feature is updated, the history is built once from the items already in the database, and those words get a fresh month before any of them is forgotten. **Update the server before the app**: the app also works with an older server, but then its history stays on the device and shows up as changes waiting to be sent.

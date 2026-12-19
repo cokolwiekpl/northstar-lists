@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.first
 import pl.northstar.lists.data.Api
 import pl.northstar.lists.data.ApiException
 import pl.northstar.lists.data.AppDatabase
+import pl.northstar.lists.data.MIGRATION_1_2
 import pl.northstar.lists.data.NotListsServerException
 import pl.northstar.lists.data.Repository
 import pl.northstar.lists.data.Settings
@@ -56,7 +57,9 @@ sealed interface LoginError {
 /** Objects that live as long as the app process. */
 class AppContainer(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val db = Room.databaseBuilder(context, AppDatabase::class.java, "lists.db").build()
+    private val db = Room.databaseBuilder(context, AppDatabase::class.java, "lists.db")
+        .addMigrations(MIGRATION_1_2)
+        .build()
     private val api = Api()
 
     val settings = Settings(context)
@@ -74,6 +77,7 @@ class AppContainer(context: Context) {
                 db.withTransaction {
                     db.dao().markAllListsDirty()
                     db.dao().markAllItemsDirty()
+                    db.dao().markAllHistoryDirty()
                 }
                 settings.setSyncPoint(response.serverId, 0)
             }
@@ -102,6 +106,7 @@ class AppContainer(context: Context) {
         db.withTransaction {
             db.dao().clearItems()
             db.dao().clearLists()
+            db.dao().clearHistory()
         }
         if (session != null) runCatching { api.logout(session) }
     }

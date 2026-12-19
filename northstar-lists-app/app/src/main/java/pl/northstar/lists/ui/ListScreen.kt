@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -32,8 +33,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -57,12 +56,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.map
 import pl.northstar.lists.AppContainer
 import pl.northstar.lists.R
 import pl.northstar.lists.data.ItemEntity
 import pl.northstar.lists.data.ListEntity
+import pl.northstar.lists.data.historyKey
+import pl.northstar.lists.data.suggest
 
 /** Result of the first database read of a list; tells "not loaded yet" apart from "no such list". */
 private class Loaded(val list: ListEntity?)
@@ -93,7 +95,10 @@ fun ListScreen(container: AppContainer, listId: String, onBack: () -> Unit) {
     var scrollToTop by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val checkedCount = items.count { it.checked }
-    val suggestions = remember(input, history, items) { suggest(input, history, items) }
+    val suggestions = remember(input, history, items) {
+        val waiting = items.filter { !it.checked }.mapTo(HashSet()) { historyKey(it.text) }
+        suggest(input, history, waiting, System.currentTimeMillis())
+    }
 
     val add = { text: String ->
         if (text.isNotBlank()) {
@@ -137,7 +142,7 @@ fun ListScreen(container: AppContainer, listId: String, onBack: () -> Unit) {
                 }
             }
         },
-        bottomBar = { InputBar(input, { input = it }, suggestions, add) },
+        bottomBar = { InputBar(input, { input = it }, suggestions, add, repo::forgetWord) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             OfflineBanner(container)
@@ -210,25 +215,6 @@ fun ListScreen(container: AppContainer, listId: String, onBack: () -> Unit) {
     }
 }
 
-/**
- * Suggestions for the text being typed: previously used items that contain it,
- * those starting with it first. Skips items that are already waiting on the list.
- */
-private fun suggest(input: String, history: List<String>, items: List<ItemEntity>): List<String> {
-    val query = input.trim().lowercase()
-    if (query.isEmpty()) return emptyList()
-    val waiting = items.filter { !it.checked }.map { it.text.lowercase() }.toSet()
-    return history.asSequence()
-        .filter {
-            val text = it.lowercase()
-            text != query && text.contains(query) && text !in waiting
-        }
-        .distinctBy { it.lowercase() }
-        .sortedBy { !it.lowercase().startsWith(query) }
-        .take(8)
-        .toList()
-}
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ItemRow(
@@ -290,6 +276,48 @@ private fun RoundCheck(checked: Boolean) {
     }
 }
 
+/** A suggested word: a tap adds it to the list, a long press offers to stop suggesting it. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Suggestion(text: String, onAdd: () -> Unit, onForget: () -> Unit) {
+    val palette = LocalPalette.current
+    var menu by remember { mutableStateOf(false) }
+    // The vertical padding keeps the touch target 48 dp tall around the 32 dp pill.
+    Box(Modifier.padding(vertical = 8.dp)) {
+        Surface(color = palette.card, shape = CircleShape, border = BorderStroke(1.dp, palette.cardBorder)) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .combinedClickable(
+                        onClick = onAdd,
+                        onLongClick = { menu = true },
+                        onLongClickLabel = stringResource(R.string.remove_suggestion),
+                    )
+                    .height(32.dp)
+                    .padding(horizontal = 16.dp),
+            ) {
+                Text(
+                    text,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+        // Not focusable, so the text field keeps the focus and the keyboard stays open.
+        DropdownMenu(
+            expanded = menu,
+            onDismissRequest = { menu = false },
+            properties = PopupProperties(focusable = false),
+        ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.remove_suggestion)) },
+                onClick = { menu = false; onForget() },
+            )
+        }
+    }
+}
+
 /** The add bar pinned above the keyboard: a rounded field, a button and suggestions above them. */
 @Composable
 private fun InputBar(
@@ -297,6 +325,7 @@ private fun InputBar(
     onInput: (String) -> Unit,
     suggestions: List<String>,
     onAdd: (String) -> Unit,
+    onForget: (String) -> Unit,
 ) {
     val palette = LocalPalette.current
     Surface(color = MaterialTheme.colorScheme.background) {
@@ -310,13 +339,7 @@ private fun InputBar(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(suggestions, key = { it }) { text ->
-                        SuggestionChip(
-                            onClick = { onAdd(text) },
-                            label = { Text(text) },
-                            shape = CircleShape,
-                            colors = SuggestionChipDefaults.suggestionChipColors(containerColor = palette.card),
-                            border = BorderStroke(1.dp, palette.cardBorder),
-                        )
+                        Suggestion(text, onAdd = { onAdd(text) }, onForget = { onForget(text) })
                     }
                 }
             }

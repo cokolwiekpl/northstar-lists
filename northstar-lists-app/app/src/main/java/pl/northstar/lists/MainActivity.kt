@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import pl.northstar.lists.ui.HistoryScreen
 import pl.northstar.lists.ui.ListScreen
 import pl.northstar.lists.ui.ListsScreen
 import pl.northstar.lists.ui.LoginScreen
@@ -36,10 +37,14 @@ private fun Root(container: AppContainer) {
         container.settings.session.collect { value = it != null }
     }
     var openListId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
 
-    // After signing out, forget the open list: signing in again starts from the lists overview.
+    // After signing out, forget the open screen: signing in again starts from the lists overview.
     LaunchedEffect(loggedIn) {
-        if (loggedIn == false) openListId = null
+        if (loggedIn == false) {
+            openListId = null
+            showHistory = false
+        }
     }
 
     when (loggedIn) {
@@ -47,8 +52,11 @@ private fun Root(container: AppContainer) {
         false -> LoginScreen(container)
         true -> {
             val id = openListId
-            if (id == null) {
-                ListsScreen(container, onOpen = { openListId = it })
+            if (showHistory) {
+                BackHandler { showHistory = false }
+                HistoryScreen(container, onBack = { showHistory = false })
+            } else if (id == null) {
+                ListsScreen(container, onOpen = { openListId = it }, onHistory = { showHistory = true })
             } else {
                 BackHandler { openListId = null }
                 ListScreen(container, id, onBack = { openListId = null })

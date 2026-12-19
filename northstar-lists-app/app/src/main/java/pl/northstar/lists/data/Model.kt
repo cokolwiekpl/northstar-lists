@@ -43,8 +43,31 @@ data class ItemEntity(
     @Transient val dirty: Boolean = false,
 )
 
+/**
+ * A word suggested while typing. The server counts the uses ([count], [firstAt], [lastAt]);
+ * a device only changes the text or deletes the word, and those two merge by timestamp like item fields.
+ */
 @Serializable
-data class SyncRequest(val since: Long, val lists: List<ListEntity>, val items: List<ItemEntity>)
+@Entity(tableName = "history")
+data class HistoryEntity(
+    @PrimaryKey val id: String,
+    val text: String,
+    val textAt: Long,
+    val count: Int = 0,
+    val firstAt: Long = 0,
+    val lastAt: Long = 0,
+    val deleted: Boolean = false,
+    val deletedAt: Long = 0,
+    @Transient val dirty: Boolean = false,
+)
+
+@Serializable
+data class SyncRequest(
+    val since: Long,
+    val lists: List<ListEntity>,
+    val items: List<ItemEntity>,
+    val history: List<HistoryEntity>,
+)
 
 @Serializable
 data class SyncResponse(
@@ -52,6 +75,7 @@ data class SyncResponse(
     val rev: Long,
     val lists: List<ListEntity> = emptyList(),
     val items: List<ItemEntity> = emptyList(),
+    val history: List<HistoryEntity> = emptyList(),
 )
 
 @Serializable

@@ -10,6 +10,8 @@ import { join } from 'node:path';
  * from different devices merge field by field. `rev` is the server-side change number:
  * a device asks for rows whose `rev` is greater than the last one it saw.
  * Deleting only sets the `deleted` flag, so the deletion also reaches devices that were offline.
+ *
+ * `history` holds the words suggested while typing; see `history.ts`.
  */
 export function openDb(dir: string): DatabaseSync {
   mkdirSync(dir, { recursive: true });
@@ -44,6 +46,22 @@ export function openDb(dir: string): DatabaseSync {
       rev         INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS items_rev ON items(rev);
+
+    CREATE TABLE IF NOT EXISTS history (
+      id         TEXT PRIMARY KEY,
+      key        TEXT NOT NULL,
+      text       TEXT NOT NULL,
+      text_at    INTEGER NOT NULL,
+      count      INTEGER NOT NULL,
+      first_at   INTEGER NOT NULL,
+      last_at    INTEGER NOT NULL,
+      deleted    INTEGER NOT NULL,
+      deleted_at INTEGER NOT NULL,
+      expired    INTEGER NOT NULL,
+      rev        INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS history_rev ON history(rev);
+    CREATE INDEX IF NOT EXISTS history_key ON history(key);
 
     CREATE TABLE IF NOT EXISTS meta (
       key   TEXT PRIMARY KEY,

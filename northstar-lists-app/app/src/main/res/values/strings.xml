@@ -41,6 +41,17 @@
     <string name="add_item_hint">Add item…</string>
     <string name="add_item">Add item</string>
 
+    <string name="remove_suggestion">Remove from suggestions</string>
+
+    <!-- Suggestion history screen -->
+    <string name="history_title">Suggestion history</string>
+    <string name="history_empty">Nothing is remembered yet.\nItems you add to your lists will show up here and be suggested as you type.</string>
+    <string name="history_edit">Edit suggestion</string>
+    <string name="history_clear">Clear all</string>
+    <string name="history_clear_title">Clear the whole history?</string>
+    <string name="history_clear_text">All suggestions will disappear from every device. Your lists stay as they are.</string>
+    <string name="clear">Clear</string>
+
     <!-- Sync dialog -->
     <string name="sync_title">Sync</string>
     <string name="sync_server">Server: %1$s</string>

@@ -7,6 +7,7 @@ Simple lists (groceries, things to pack and so on) for one person across several
 - Multiple lists; reorder lists and items by dragging the handle on the right.
 - Tapping an item checks it off (strikethrough); a long press opens editing and deletion.
 - The “Add item…” field at the bottom adds an item to the top of the list and suggests previously used items. Entering an item that is already on the list moves it back to the top, unchecked, instead of duplicating it.
+- Suggestions come from one history shared by all lists and devices: words used often and recently come first, and words nobody uses are forgotten after a while (see the server README). A long press on a suggestion removes it. The clock icon on the main screen opens the whole history, where a tap on a word corrects or deletes it and the bin icon clears everything; none of this changes the items on your lists.
 - The bin icon in the title bar deletes checked items; the menu next to it has “Uncheck all”, rename and delete list.
 - On the main screen, a long press on a list card opens rename and delete.
 - Dark theme following the system setting.
@@ -55,5 +56,6 @@ Without `keystore.properties` the release is signed with the debug key of the ma
 - `data/Repository.kt`: every change to lists; writes to the local database and asks for a sync.
 - `data/SyncManager.kt`: exchanging changes with the server, retries through WorkManager, live change notifications.
 - `data/Merge.kt`: field-by-field merging and positions after a drag (tests in `app/src/test`).
+- `data/History.kt`: choosing and ordering suggestions from the history (tests in `app/src/test`).
 - `data/Api.kt`, `data/Settings.kt`: HTTP requests and the remembered sign-in.
-- `ui/`: Jetpack Compose screens (sign-in, lists overview, single list) and the theme.
+- `ui/`: Jetpack Compose screens (sign-in, lists overview, single list, suggestion history) and the theme.

@@ -30,7 +30,7 @@ class Repository(
     }
 
     val lists: Flow<List<ListEntity>> = dao.observeLists()
-    val history: Flow<List<String>> = dao.observeHistory()
+    val history: Flow<List<HistoryEntity>> = dao.observeHistory()
     val dirtyCount: Flow<Int> = dao.observeDirtyCount()
 
     fun observeList(id: String): Flow<ListEntity?> = dao.observeList(id)
@@ -96,6 +96,7 @@ class Repository(
                     dirty = true,
                 ),
             )
+            remember(existing.text, now)
         } else {
             upsertItem(
                 ItemEntity(
@@ -109,6 +110,7 @@ class Repository(
                     dirty = true,
                 ),
             )
+            remember(trimmed, now)
         }
     }
 
@@ -117,6 +119,7 @@ class Repository(
         val item = item(id) ?: return@write
         if (trimmed.isEmpty() || trimmed == item.text) return@write
         upsertItem(item.copy(text = trimmed, textAt = stamp(item.textAt, now), dirty = true))
+        remember(trimmed, now)
     }
 
     fun setChecked(id: String, checked: Boolean) = write { now ->
@@ -146,4 +149,80 @@ class Repository(
             if (item.checked) upsertItem(item.copy(checked = false, checkedAt = stamp(item.checkedAt, now), dirty = true))
         }
     }
+
+    // ---------- suggestion history ----------
+
+    /**
+     * Makes sure a word just entered is in the suggestion history, so it is suggested right away,
+     * also offline. Counting the use is left to the server, which sees the item itself.
+     */
+    private suspend fun ListsDao.remember(text: String, now: Long) {
+        val key = historyKey(text)
+        val rows = history().filter { historyKey(it.text) == key }
+        if (rows.any { !it.deleted }) return
+        val old = rows.maxByOrNull { it.deletedAt }
+        upsertHistory(
+            if (old == null) {
+                HistoryEntity(
+                    id = UUID.randomUUID().toString(),
+                    text = text,
+                    textAt = now,
+                    count = 1,
+                    firstAt = now,
+                    lastAt = now,
+                    dirty = true,
+                )
+            } else {
+                old.copy(
+                    text = text,
+                    textAt = stamp(old.textAt, now),
+                    count = 1,
+                    firstAt = now,
+                    lastAt = now,
+                    deleted = false,
+                    deletedAt = stamp(old.deletedAt, now),
+                    dirty = true,
+                )
+            },
+        )
+    }
+
+    /**
+     * Corrects a word in the history. If the corrected word is already there, the two become one:
+     * the server adds their uses up the same way. Items on lists are not touched.
+     */
+    fun editHistory(id: String, text: String) = write { now ->
+        val trimmed = text.trim()
+        val row = historyRow(id) ?: return@write
+        if (trimmed.isEmpty() || trimmed == row.text) return@write
+        val key = historyKey(trimmed)
+        var merged = row
+        for (other in history()) {
+            if (other.id == id || other.deleted || historyKey(other.text) != key) continue
+            merged = merged.copy(
+                count = merged.count + other.count,
+                firstAt = minOf(merged.firstAt, other.firstAt),
+                lastAt = maxOf(merged.lastAt, other.lastAt),
+            )
+            upsertHistory(other.copy(deleted = true, deletedAt = stamp(other.deletedAt, now), dirty = true))
+        }
+        upsertHistory(merged.copy(text = trimmed, textAt = stamp(row.textAt, now), dirty = true))
+    }
+
+    fun deleteHistory(id: String) = write { now ->
+        val row = historyRow(id) ?: return@write
+        if (row.deleted) return@write
+        upsertHistory(row.copy(deleted = true, deletedAt = stamp(row.deletedAt, now), dirty = true))
+    }
+
+    /** Stops suggesting a word; it comes back only when it is entered again. */
+    fun forgetWord(text: String) = write { now ->
+        val key = historyKey(text)
+        for (row in history()) {
+            if (row.deleted || historyKey(row.text) != key) continue
+            upsertHistory(row.copy(deleted = true, deletedAt = stamp(row.deletedAt, now), dirty = true))
+        }
+    }
+
+    fun clearHistory() = write { now -> deleteAllHistory(now) }
 }

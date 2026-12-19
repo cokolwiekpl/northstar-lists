@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { backup, openDb } from './db.ts';
+import { createHistory, historyKey, type HistoryInput, type HistoryRow } from './history.ts';
 
 export interface Options {
   /** Directory holding the database and its backups. */
@@ -52,6 +53,9 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 20;
 const KEEPALIVE_MS = 25 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Unchecking an item counts as using its word again only if it had been checked for at least this long. */
+const REUSE_AFTER_CHECKED_MS = 60 * 60 * 1000;
+const HISTORY_EXPIRY_EVERY_MS = DAY_MS / 4;
 
 const sha = (s: string) => createHash('sha256').update(s).digest();
 
@@ -66,6 +70,44 @@ export function createApp(opts: Options): { server: Server; close: () => void } 
 
   const serverId = meta('server_id')!;
   let rev = Number(meta('rev'));
+
+  /** Runs a change under the next change number, which is used up only when something really changed. */
+  const change = (fn: (next: number) => boolean): boolean => {
+    const next = rev + 1;
+    let changed = false;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      changed = fn(next);
+      if (changed) setMeta.run('rev', String(next));
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+    if (changed) rev = next;
+    return changed;
+  };
+
+  // ---------- suggestion history ----------
+
+  const history = createHistory(db);
+
+  // A database from before the history existed: build it from the items, once.
+  if (meta('history_since') === undefined) {
+    change((next) => {
+      setMeta.run('history_since', String(now()));
+      return history.backfill(next);
+    });
+  }
+  const historySince = Number(meta('history_since'));
+
+  let historyExpiredAt = -Infinity;
+  /** Forgets unused words a few times a day; devices learn about it like about any other change. */
+  const expireHistory = () => {
+    if (now() - historyExpiredAt < HISTORY_EXPIRY_EVERY_MS) return;
+    historyExpiredAt = now();
+    if (change((next) => history.expire(now(), historySince, next))) broadcast();
+  };
 
   // Changing the password signs out every device.
   const passwordHash = sha(opts.password);
@@ -171,6 +213,8 @@ export function createApp(opts: Options): { server: Server; close: () => void } 
    * on one phone and renaming it on another do not overwrite each other. On equal timestamps
    * the value already on the server stays. The response also contains every row the device
    * has just sent, in its merged form.
+   *
+   * Item changes that mean a word was entered again are counted in the suggestion history.
    */
   const sync = (body: unknown) => {
     const input = parseSync(body, now() + MAX_CLOCK_SKEW_MS);
@@ -178,11 +222,15 @@ export function createApp(opts: Options): { server: Server; close: () => void } 
     const since = input.since > rev ? 0 : input.since;
     const pushedLists = new Map<string, ListRow & { rev: number }>();
     const pushedItems = new Map<string, ItemRow & { rev: number }>();
-    const next = rev + 1;
-    let changed = false;
+    const pushedHistory = new Map<string, HistoryRow & { rev: number }>();
 
-    db.exec('BEGIN IMMEDIATE');
-    try {
+    expireHistory();
+
+    const changed = change((next) => {
+      // History rows go first: a word a device has just added is then counted on its own row.
+      const applied = history.apply(input.history, next, now());
+      let changed = applied.changed;
+
       for (const inc of input.lists) {
         const row = getList.get(inc.id) as Db | undefined;
         if (!row) {
@@ -212,10 +260,12 @@ export function createApp(opts: Options): { server: Server; close: () => void } 
             inc.position, inc.positionAt, +inc.deleted, inc.deletedAt, next,
           );
           pushedItems.set(inc.id, { ...inc, rev: next });
+          history.use(inc.text, inc.textAt, next);
           changed = true;
           continue;
         }
         const cur = itemFromDb(row);
+        const before = { ...cur };
         let dirty = false;
         if (inc.textAt > cur.textAt) (cur.text = inc.text), (cur.textAt = inc.textAt), (dirty = true);
         if (inc.checkedAt > cur.checkedAt) (cur.checked = inc.checked), (cur.checkedAt = inc.checkedAt), (dirty = true);
@@ -228,28 +278,37 @@ export function createApp(opts: Options): { server: Server; close: () => void } 
             cur.position, cur.positionAt, +cur.deleted, cur.deletedAt, next, cur.id,
           );
           changed = true;
+          if (historyKey(cur.text) !== historyKey(before.text)) {
+            history.use(cur.text, cur.textAt, next);
+          } else if (
+            before.checked && !cur.checked && !cur.deleted &&
+            cur.checkedAt - before.checkedAt >= REUSE_AFTER_CHECKED_MS
+          ) {
+            history.use(cur.text, cur.checkedAt, next);
+          }
         }
         pushedItems.set(cur.id, cur);
       }
 
-      if (changed) setMeta.run('rev', String(next));
-      db.exec('COMMIT');
-    } catch (e) {
-      db.exec('ROLLBACK');
-      throw e;
-    }
+      for (const inc of input.history) {
+        const row = history.get(inc.id);
+        const rejected = applied.rejected.get(inc.id);
+        if (row) pushedHistory.set(inc.id, row);
+        else if (rejected) pushedHistory.set(inc.id, { ...rejected, rev: 0 });
+      }
+      return changed;
+    });
 
-    if (changed) {
-      rev = next;
-      broadcast();
-    }
+    if (changed) broadcast();
 
-    const lists = (listsSince.all(since) as Db[]).map(listFromDb);
-    const items = (itemsSince.all(since) as Db[]).map(itemFromDb);
-    for (const l of pushedLists.values()) if (l.rev <= since) lists.push(l);
-    for (const i of pushedItems.values()) if (i.rev <= since) items.push(i);
     const strip = <T extends { rev: number }>({ rev: _rev, ...rest }: T) => rest;
-    return { serverId, rev, lists: lists.map(strip), items: items.map(strip) };
+    const lists = (listsSince.all(since) as Db[]).map(listFromDb).map(strip);
+    const items = (itemsSince.all(since) as Db[]).map(itemFromDb).map(strip);
+    const words = history.since(since);
+    for (const l of pushedLists.values()) if (l.rev <= since) lists.push(strip(l));
+    for (const i of pushedItems.values()) if (i.rev <= since) items.push(strip(i));
+    for (const h of pushedHistory.values()) if (h.rev <= since) words.push(strip(h));
+    return { serverId, rev, lists, items, history: words };
   };
 
   // ---------- live notifications (SSE) ----------
@@ -359,7 +418,10 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   }
 }
 
-function parseSync(body: unknown, maxAt: number): { since: number; lists: ListRow[]; items: ItemRow[] } {
+function parseSync(
+  body: unknown,
+  maxAt: number,
+): { since: number; lists: ListRow[]; items: ItemRow[]; history: HistoryInput[] } {
   const bad = (what: string): never => {
     throw new HttpError(400, `Invalid data: ${what}.`);
   };
@@ -411,5 +473,17 @@ function parseSync(body: unknown, maxAt: number): { since: number; lists: ListRo
     };
   });
 
-  return { since, lists, items };
+  const history = rows(b.history, 'history').map((v): HistoryInput => {
+    const r = obj(v, 'history row');
+    const word = text(r.text, 'text').trim();
+    return {
+      id: id(r.id, 'history id'),
+      text: word || bad('text'),
+      textAt: at(r.textAt, 'textAt'),
+      deleted: bool(r.deleted, 'deleted'),
+      deletedAt: at(r.deletedAt, 'deletedAt'),
+    };
+  });
+
+  return { since, lists, items, history };
 }

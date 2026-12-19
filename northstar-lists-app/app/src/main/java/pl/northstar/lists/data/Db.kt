@@ -5,6 +5,8 @@ import androidx.room.Database
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -57,18 +59,68 @@ interface ListsDao {
     @Query("DELETE FROM items")
     suspend fun clearItems()
 
-    /** Every item text ever entered (deleted ones too), most recently used first: the source of suggestions. */
-    @Query("SELECT text FROM items GROUP BY text ORDER BY MAX(textAt) DESC LIMIT 3000")
-    fun observeHistory(): Flow<List<String>>
+    /** The words suggested while typing. */
+    @Query("SELECT * FROM history WHERE deleted = 0")
+    fun observeHistory(): Flow<List<HistoryEntity>>
 
-    @Query("SELECT (SELECT COUNT(*) FROM lists WHERE dirty = 1) + (SELECT COUNT(*) FROM items WHERE dirty = 1)")
+    @Query("SELECT * FROM history")
+    suspend fun history(): List<HistoryEntity>
+
+    @Query("SELECT * FROM history WHERE id = :id")
+    suspend fun historyRow(id: String): HistoryEntity?
+
+    /** Capped so that one request stays within the server's row limit; the rest goes in the next round. */
+    @Query("SELECT * FROM history WHERE dirty = 1 LIMIT 4000")
+    suspend fun dirtyHistory(): List<HistoryEntity>
+
+    @Upsert
+    suspend fun upsertHistory(row: HistoryEntity)
+
+    @Query("UPDATE history SET deleted = 1, deletedAt = MAX(:now, deletedAt + 1), dirty = 1 WHERE deleted = 0")
+    suspend fun deleteAllHistory(now: Long)
+
+    @Query("UPDATE history SET dirty = 1")
+    suspend fun markAllHistoryDirty()
+
+    /** A deleted word the server knows about has no further use here; if it comes back, the server sends it again. */
+    @Query("DELETE FROM history WHERE deleted = 1 AND dirty = 0")
+    suspend fun dropDeletedHistory()
+
+    @Query("DELETE FROM history")
+    suspend fun clearHistory()
+
+    @Query(DIRTY_COUNT)
     fun observeDirtyCount(): Flow<Int>
 
-    @Query("SELECT (SELECT COUNT(*) FROM lists WHERE dirty = 1) + (SELECT COUNT(*) FROM items WHERE dirty = 1)")
+    @Query(DIRTY_COUNT)
     suspend fun dirtyCount(): Int
 }
 
-@Database(entities = [ListEntity::class, ItemEntity::class], version = 1, exportSchema = false)
+private const val DIRTY_COUNT =
+    "SELECT (SELECT COUNT(*) FROM lists WHERE dirty = 1) + (SELECT COUNT(*) FROM items WHERE dirty = 1) + " +
+        "(SELECT COUNT(*) FROM history WHERE dirty = 1)"
+
+@Database(entities = [ListEntity::class, ItemEntity::class, HistoryEntity::class], version = 2, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): ListsDao
+}
+
+/**
+ * Adds the suggestion history. Until now suggestions were read straight from the items, so the
+ * table starts with the words found there. They are marked unsent: the server either adopts them
+ * or answers with the row it already has for the same word.
+ */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `history` (`id` TEXT NOT NULL, `text` TEXT NOT NULL, `textAt` INTEGER NOT NULL, " +
+                "`count` INTEGER NOT NULL, `firstAt` INTEGER NOT NULL, `lastAt` INTEGER NOT NULL, " +
+                "`deleted` INTEGER NOT NULL, `deletedAt` INTEGER NOT NULL, `dirty` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        )
+        db.execSQL(
+            "INSERT INTO history (id, text, textAt, count, firstAt, lastAt, deleted, deletedAt, dirty) " +
+                "SELECT lower(hex(randomblob(16))), trim(text), MAX(textAt), COUNT(*), MIN(textAt), MAX(textAt), 0, 0, 1 " +
+                "FROM items WHERE trim(text) <> '' GROUP BY lower(trim(text))",
+        )
+    }
 }

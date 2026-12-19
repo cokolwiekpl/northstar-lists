@@ -12,6 +12,13 @@ import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore("settings")
 
+/**
+ * Version of what a sync brings. Raised when the app starts keeping a new kind of row, so that a
+ * device updated from an older version pulls everything once instead of only what changed since
+ * its last sync: the server may have had those rows for a while already.
+ */
+private const val SYNC_FORMAT = 2L
+
 /** A signed-in device: the server address and the token issued at sign-in. */
 data class Session(val url: String, val token: String)
 
@@ -20,6 +27,7 @@ class Settings(private val context: Context) {
     private val token = stringPreferencesKey("token")
     private val serverId = stringPreferencesKey("serverId")
     private val rev = longPreferencesKey("rev")
+    private val syncFormat = longPreferencesKey("syncFormat")
 
     /** Null when the device is not signed in. */
     val session: Flow<Session?> = context.dataStore.data
@@ -35,8 +43,11 @@ class Settings(private val context: Context) {
 
     suspend fun serverId(): String? = context.dataStore.data.first()[serverId]
 
-    /** Number of the last change pulled from the server. */
-    suspend fun rev(): Long = context.dataStore.data.first()[rev] ?: 0
+    /** Number of the last change pulled from the server; 0 when everything has to be pulled. */
+    suspend fun rev(): Long {
+        val p = context.dataStore.data.first()
+        return if ((p[syncFormat] ?: 1) < SYNC_FORMAT) 0 else p[rev] ?: 0
+    }
 
     suspend fun saveLogin(newUrl: String, newToken: String) {
         context.dataStore.edit {
@@ -49,6 +60,7 @@ class Settings(private val context: Context) {
         context.dataStore.edit {
             it[serverId] = newServerId
             it[rev] = newRev
+            it[syncFormat] = SYNC_FORMAT
         }
     }
 

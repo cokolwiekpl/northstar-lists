@@ -43,6 +43,17 @@
     <string name="add_item_hint">Dodaj pozycję…</string>
     <string name="add_item">Dodaj pozycję</string>
 
+    <string name="remove_suggestion">Usuń z podpowiedzi</string>
+
+    <!-- Suggestion history screen -->
+    <string name="history_title">Historia podpowiedzi</string>
+    <string name="history_empty">Nic jeszcze nie zapamiętano.\nPozycje dodawane do list pojawią się tutaj i będą podpowiadane podczas pisania.</string>
+    <string name="history_edit">Edytuj podpowiedź</string>
+    <string name="history_clear">Wyczyść wszystko</string>
+    <string name="history_clear_title">Wyczyścić całą historię?</string>
+    <string name="history_clear_text">Wszystkie podpowiedzi znikną ze wszystkich urządzeń. Listy zostaną bez zmian.</string>
+    <string name="clear">Wyczyść</string>
+
     <!-- Sync dialog -->
     <string name="sync_title">Synchronizacja</string>
     <string name="sync_server">Serwer: %1$s</string>

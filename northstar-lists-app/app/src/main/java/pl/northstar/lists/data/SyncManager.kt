@@ -93,7 +93,8 @@ class SyncManager(
             val since = settings.rev()
             val sentLists = dao.dirtyLists()
             val sentItems = dao.dirtyItems()
-            val response = api.sync(session, SyncRequest(since, sentLists, sentItems))
+            val sentHistory = dao.dirtyHistory()
+            val response = api.sync(session, SyncRequest(since, sentLists, sentItems, sentHistory))
 
             val knownServer = settings.serverId()
             if ((knownServer != null && knownServer != response.serverId) || response.rev < since) {
@@ -102,6 +103,7 @@ class SyncManager(
                 db.withTransaction {
                     dao.markAllListsDirty()
                     dao.markAllItemsDirty()
+                    dao.markAllHistoryDirty()
                 }
                 settings.setSyncPoint(response.serverId, 0)
                 return@repeat
@@ -112,7 +114,10 @@ class SyncManager(
                 for (sent in sentLists) if (dao.list(sent.id) == sent) dao.upsertList(sent.copy(dirty = false))
                 for (sent in sentItems) if (dao.item(sent.id) == sent) dao.upsertItem(sent.copy(dirty = false))
                 for (row in response.lists) dao.upsertList(mergeList(dao.list(row.id), row))
+                for (sent in sentHistory) if (dao.historyRow(sent.id) == sent) dao.upsertHistory(sent.copy(dirty = false))
                 for (row in response.items) dao.upsertItem(mergeItem(dao.item(row.id), row))
+                for (row in response.history) dao.upsertHistory(mergeHistory(dao.historyRow(row.id), row))
+                dao.dropDeletedHistory()
             }
             settings.setSyncPoint(response.serverId, response.rev)
             if (dao.dirtyCount() == 0) return

@@ -44,7 +44,7 @@ import pl.northstar.lists.data.SyncStatus
 
 /** Main screen: every list as a card with the initial of its name. */
 @Composable
-fun ListsScreen(container: AppContainer, onOpen: (String) -> Unit) {
+fun ListsScreen(container: AppContainer, onOpen: (String) -> Unit, onHistory: () -> Unit) {
     val repo = container.repo
     val palette = LocalPalette.current
     val lists by repo.lists.collectAsStateWithLifecycle(initialValue = null as List<ListEntity>?)
@@ -56,6 +56,9 @@ fun ListsScreen(container: AppContainer, onOpen: (String) -> Unit) {
     Scaffold(
         topBar = {
             AppBar(stringResource(R.string.lists_title)) {
+                IconButton(onClick = onHistory) {
+                    Icon(AppIcons.History, stringResource(R.string.history_title))
+                }
                 IconButton(onClick = { showAccount = true }) {
                     Icon(AppIcons.Person, stringResource(R.string.sync_and_account))
                 }

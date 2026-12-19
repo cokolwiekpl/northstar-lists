@@ -42,6 +42,19 @@ fun mergeItem(local: ItemEntity?, server: ItemEntity): ItemEntity {
     return merged.copy(dirty = merged != clean)
 }
 
+/** Like [mergeList], for suggestion history; the use counters always come from the server. */
+fun mergeHistory(local: HistoryEntity?, server: HistoryEntity): HistoryEntity {
+    val clean = server.copy(dirty = false)
+    if (local == null || !local.dirty) return clean
+    val merged = clean.copy(
+        text = if (local.textAt > server.textAt) local.text else server.text,
+        textAt = maxOf(local.textAt, server.textAt),
+        deleted = if (local.deletedAt > server.deletedAt) local.deleted else server.deleted,
+        deletedAt = maxOf(local.deletedAt, server.deletedAt),
+    )
+    return merged.copy(dirty = merged != clean)
+}
+
 /**
  * Position for an element dropped between neighbours [previous] and [next] (null = no neighbour).
  * Returns [current] if the element already lies between them, so no empty change is saved.
