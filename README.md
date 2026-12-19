@@ -47,3 +47,7 @@ The server has no web interface: lists are viewed and edited in the app only.
 ## Releasing new versions
 
 After the first install you do not need to copy APK files around. Raise the app version and push to `main`: a GitHub Actions workflow tests and builds the signed app and uploads it to your server, and the phones offer the update. Details are in the [app README](northstar-lists-app/README.md#releasing-an-update).
+
+## License
+
+Released under the [MIT License](LICENSE).
