@@ -25,6 +25,14 @@
     <string name="delete_list_title">Delete the list “%1$s”?</string>
     <string name="delete_list_text">The list and all its items will disappear from every device.</string>
 
+    <!-- App update -->
+    <string name="update_available">Version %1$s is available.</string>
+    <string name="update_install">Update</string>
+    <string name="update_downloading">Downloading the update… %1$d%%</string>
+    <string name="update_installing">Installing the update… The app will close; open it again afterwards.</string>
+    <string name="update_failed">The update failed.</string>
+    <string name="update_retry">Try again</string>
+
     <!-- Single list screen -->
     <string name="list_empty">This list is empty.\nAdd the first item at the bottom of the screen.</string>
     <string name="delete_checked">Delete checked items</string>

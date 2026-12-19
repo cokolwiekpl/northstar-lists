@@ -20,6 +20,7 @@ import pl.northstar.lists.data.NotListsServerException
 import pl.northstar.lists.data.Repository
 import pl.northstar.lists.data.Settings
 import pl.northstar.lists.data.SyncManager
+import pl.northstar.lists.data.Updater
 import pl.northstar.lists.data.normalizeUrl
 import java.io.IOException
 
@@ -35,6 +36,7 @@ class App : Application() {
             override fun onStart(owner: LifecycleOwner) {
                 container.sync.requestSync()
                 container.sync.startLive()
+                container.updater.check()
             }
 
             override fun onStop(owner: LifecycleOwner) {
@@ -65,6 +67,7 @@ class AppContainer(context: Context) {
     val settings = Settings(context)
     val sync = SyncManager(context, db, settings, api, scope)
     val repo = Repository(db, sync, scope)
+    val updater = Updater(context.applicationContext, settings, api, scope)
 
     /** Signs this device in to the server. Returns null on success, otherwise the reason it failed. */
     suspend fun login(urlInput: String, password: String): LoginError? {
@@ -83,6 +86,7 @@ class AppContainer(context: Context) {
             }
             settings.saveLogin(url, response.token)
             sync.requestSync()
+            updater.check()
             null
         } catch (e: NotListsServerException) {
             LoginError.NotListsServer

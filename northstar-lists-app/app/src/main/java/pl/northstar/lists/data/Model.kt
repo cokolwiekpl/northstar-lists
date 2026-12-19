@@ -84,6 +84,10 @@ data class LoginRequest(val password: String, val device: String)
 @Serializable
 data class LoginResponse(val token: String, val serverId: String)
 
+/** The app build the server offers for updating. */
+@Serializable
+data class AppRelease(val versionCode: Int = 0, val versionName: String = "", val size: Long = 0, val sha256: String = "")
+
 @Serializable
 data class HealthResponse(val app: String = "")
 

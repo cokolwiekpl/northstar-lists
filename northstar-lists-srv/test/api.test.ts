@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
@@ -60,7 +60,8 @@ const item = (id: string, over: Record<string, unknown> = {}) => ({
 
 test('health works without signing in', async () => {
   const res = await fetch(base + '/api/health');
-  assert.deepEqual(await res.json(), { ok: true, app: 'northstar-lists' });
+  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
+  assert.deepEqual(await res.json(), { ok: true, app: 'northstar-lists', version });
 });
 
 test('sync requires a token', async () => {

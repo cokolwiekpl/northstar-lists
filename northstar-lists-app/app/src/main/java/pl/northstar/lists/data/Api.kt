@@ -13,6 +13,7 @@ import okhttp3.sse.EventSource
 import okhttp3.sse.EventSourceListener
 import okhttp3.sse.EventSources
 import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 
@@ -59,6 +60,28 @@ class Api {
 
     suspend fun sync(session: Session, request: SyncRequest): SyncResponse =
         json.decodeFromString(post("${session.url}/api/sync", session.token, json.encodeToString(request)))
+
+    /** The app build the server offers, or null when it has none (a server too old to keep builds included). */
+    suspend fun appRelease(session: Session): AppRelease? {
+        val request = Request.Builder().url("${session.url}/api/app").header("Authorization", "Bearer ${session.token}")
+        return try {
+            json.decodeFromString<AppRelease>(call(request.build()))
+        } catch (e: ApiException) {
+            if (e.code == 404) null else throw e
+        }
+    }
+
+    /** Downloads the app build and hands its bytes to [read] as they arrive. */
+    suspend fun downloadApp(session: Session, read: (InputStream) -> Unit) = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url("${session.url}/api/app/apk")
+            .header("Authorization", "Bearer ${session.token}")
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw ApiException(response.code, "HTTP ${response.code}")
+            read(response.body.byteStream())
+        }
+    }
 
     /**
      * Listens for change notifications from the server and returns only once the connection drops.

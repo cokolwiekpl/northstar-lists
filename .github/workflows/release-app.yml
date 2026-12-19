@@ -1,0 +1,160 @@
+# Builds the signed Android app and uploads it to the lists server, where installed apps find it
+# as an update. Runs when the app's version file changes on main and does nothing unless the
+# version code there is higher than the build the server already has.
+#
+# Repository secrets (Settings -> Secrets and variables -> Actions):
+#   SERVER_URL            address of the lists server, e.g. https://lists.example.com
+#   APP_PASSWORD          the server's password
+#   KEYSTORE_BASE64       keystore/northstar-lists.jks, base64-encoded
+#   KEYSTORE_PASSWORD     storePassword from keystore.properties
+#   KEY_ALIAS             keyAlias from keystore.properties
+#   KEY_PASSWORD          keyPassword from keystore.properties
+#   PORTAINER_WEBHOOK_URL optional: the stack's webhook, to redeploy the server first
+name: Release app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - northstar-lists-app/app/build.gradle.kts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-app
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SERVER_URL: ${{ secrets.SERVER_URL }}
+      APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # Later steps read these as APP_CODE, APP_NAME and SERVER_VERSION.
+      - name: Read versions
+        run: |
+          set -euo pipefail
+          gradle=northstar-lists-app/app/build.gradle.kts
+          code=$(grep -oP 'versionCode\s*=\s*\K\d+' "$gradle")
+          name=$(grep -oP 'versionName\s*=\s*"\K[^"]+' "$gradle")
+          server=$(jq -r .version northstar-lists-srv/package.json)
+          echo "App $name (code $code), server $server."
+          {
+            echo "APP_CODE=$code"
+            echo "APP_NAME=$name"
+            echo "SERVER_VERSION=$server"
+          } >> "$GITHUB_ENV"
+
+      - name: Compare with the build on the server
+        id: check
+        run: |
+          set -euo pipefail
+          if [ -z "$SERVER_URL" ] || [ -z "$APP_PASSWORD" ]; then
+            echo "::error::Set the SERVER_URL and APP_PASSWORD repository secrets."
+            exit 1
+          fi
+          base=${SERVER_URL%/}
+          token=$(jq -n --arg p "$APP_PASSWORD" '{password: $p, device: "GitHub Actions"}' |
+            curl -sS --fail-with-body -X POST "$base/api/login" -H 'Content-Type: application/json' --data-binary @- |
+            jq -r .token)
+          echo "::add-mask::$token"
+          # A server that has no build yet (or is too old to keep builds) answers 404.
+          current=$(curl -sS "$base/api/app" -H "Authorization: Bearer $token" | jq -r '.versionCode // 0' || echo 0)
+          curl -sS -o /dev/null -X POST "$base/api/logout" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{}' || true
+          if [ "$APP_CODE" -gt "$current" ]; then
+            echo "The server has code $current: releasing $APP_CODE."
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::The server already has version code $current; nothing to release."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@v5
+        if: steps.check.outputs.release == 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Restore the signing key
+        if: steps.check.outputs.release == 'true'
+        working-directory: northstar-lists-app
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            # Without the key the build would be signed with a debug key and phones would refuse it.
+            echo "::error::Set the KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD repository secrets."
+            exit 1
+          fi
+          mkdir -p keystore
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > keystore/northstar-lists.jks
+          {
+            echo "storeFile=keystore/northstar-lists.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore.properties
+
+      - name: Test and build
+        if: steps.check.outputs.release == 'true'
+        working-directory: northstar-lists-app
+        run: bash ./gradlew :app:testDebugUnitTest :app:assembleRelease --no-daemon
+
+      - name: Redeploy the server
+        if: steps.check.outputs.release == 'true'
+        env:
+          PORTAINER_WEBHOOK_URL: ${{ secrets.PORTAINER_WEBHOOK_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$PORTAINER_WEBHOOK_URL" ]; then
+            echo "No PORTAINER_WEBHOOK_URL secret: the server is expected to be redeployed some other way."
+            exit 0
+          fi
+          curl -sS --fail-with-body -o /dev/null -X POST "$PORTAINER_WEBHOOK_URL"
+
+      # The app must not reach phones before the server it was written for is running.
+      - name: Wait for the server version from this commit
+        if: steps.check.outputs.release == 'true'
+        run: |
+          set -euo pipefail
+          base=${SERVER_URL%/}
+          wanted=$SERVER_VERSION
+          for attempt in $(seq 1 90); do
+            running=$(curl -sS --max-time 10 "$base/api/health" | jq -r '.version // "unknown"' || echo unreachable)
+            if [ "$running" = "$wanted" ]; then
+              echo "The server runs version $running."
+              exit 0
+            fi
+            echo "The server runs $running, waiting for $wanted ($attempt/90)."
+            sleep 10
+          done
+          echo "::error::The server did not reach version $wanted within 15 minutes. Redeploy it, then run this workflow again."
+          exit 1
+
+      - name: Upload the build to the server
+        if: steps.check.outputs.release == 'true'
+        run: |
+          set -euo pipefail
+          base=${SERVER_URL%/}
+          apk=northstar-lists-app/app/build/outputs/apk/release/app-release.apk
+          token=$(jq -n --arg p "$APP_PASSWORD" '{password: $p, device: "GitHub Actions"}' |
+            curl -sS --fail-with-body -X POST "$base/api/login" -H 'Content-Type: application/json' --data-binary @- |
+            jq -r .token)
+          echo "::add-mask::$token"
+          curl -sS --fail-with-body -X PUT \
+            "$base/api/app?versionCode=$APP_CODE&versionName=$APP_NAME" \
+            -H "Authorization: Bearer $token" -H 'Content-Type: application/vnd.android.package-archive' \
+            --data-binary "@$apk" | jq '{versionCode, versionName, size}'
+          curl -sS -o /dev/null -X POST "$base/api/logout" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{}' || true
+          echo "::notice::Released version $APP_NAME (code $APP_CODE)."

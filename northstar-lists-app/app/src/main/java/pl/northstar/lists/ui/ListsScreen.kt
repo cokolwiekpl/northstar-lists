@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,7 @@ import pl.northstar.lists.AppContainer
 import pl.northstar.lists.R
 import pl.northstar.lists.data.ListEntity
 import pl.northstar.lists.data.SyncStatus
+import pl.northstar.lists.data.UpdateState
 
 /** Main screen: every list as a card with the initial of its name. */
 @Composable
@@ -77,6 +79,7 @@ fun ListsScreen(container: AppContainer, onOpen: (String) -> Unit, onHistory: ()
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             OfflineBanner(container)
+            UpdateBanner(container)
             val current = lists
             when {
                 current == null -> Unit
@@ -227,5 +230,35 @@ fun OfflineBanner(container: AppContainer) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
         )
+    }
+}
+
+/** Offers a newer app build found on the server and shows how installing it is going. */
+@Composable
+fun UpdateBanner(container: AppContainer) {
+    val state by container.updater.state.collectAsStateWithLifecycle()
+    val (text, action) = when (val s = state) {
+        UpdateState.None -> return
+        is UpdateState.Available -> stringResource(R.string.update_available, s.release.versionName) to R.string.update_install
+        is UpdateState.Downloading -> stringResource(R.string.update_downloading, s.percent) to null
+        is UpdateState.Installing -> stringResource(R.string.update_installing) to null
+        is UpdateState.Failed -> stringResource(R.string.update_failed) to R.string.update_retry
+    }
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 14.dp, end = 4.dp)) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f).padding(vertical = 14.dp),
+            )
+            if (action != null) {
+                TextButton(onClick = container.updater::install) { Text(stringResource(action)) }
+            }
+        }
     }
 }

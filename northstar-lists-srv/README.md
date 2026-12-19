@@ -58,7 +58,9 @@ docker compose up -d
 
 ## Data and backups
 
-Everything lives in the `northstar-lists-data` volume: the `lists.db` database and a `backups/` folder with daily copies of it (the seven most recent).
+Everything lives in the `northstar-lists-data` volume: the `lists.db` database, a `backups/` folder with daily copies of it (the seven most recent) and an `app/` folder with the latest Android build uploaded by the app's `release.ps1`, which installed apps download to update themselves.
+
+If a reverse proxy sits in front of the server, it must let the upload through (about 2 MB today). Anyone who knows the password can upload a build, but phones refuse one that is not signed with the app's own key.
 
 To copy the whole folder, on the Docker host:
 
@@ -86,6 +88,7 @@ npm run check                          # type check
 
 - `server/app.ts`: HTTP server (`node:http`), sign-in, sync, live notifications.
 - `server/history.ts`: suggestion history: counting uses, corrections from devices, forgetting unused words.
+- `server/release.ts`: the latest Android app build, for the app's self-update.
 - `server/db.ts`: SQLite database (built-in `node:sqlite` module) and daily backups.
 - `server/index.ts`: startup from environment variables.
 
@@ -95,11 +98,14 @@ Every request except `health` and `login` needs an `Authorization: Bearer <token
 
 | Request | Meaning |
 | --- | --- |
-| `GET /api/health` | Checks that the server is up. |
+| `GET /api/health` | Checks that the server is up; also reports the server's version from `package.json`. |
 | `POST /api/login` | `{password, device}` → `{token, serverId}`. At most 20 failed attempts per 15 minutes. |
 | `POST /api/logout` | Revokes the token. |
 | `POST /api/sync` | `{since, lists, items, history}` → `{serverId, rev, lists, items, history}`. Accepts the device's changes and returns rows changed after `since`. |
 | `GET /api/events` | SSE stream: the current change number after connecting and after every change. |
+| `GET /api/app` | `{versionCode, versionName, size, sha256}` of the app build on the server; 404 when there is none. |
+| `GET /api/app/apk` | Downloads that build. |
+| `PUT /api/app?versionCode=…&versionName=…` | Uploads a new build (the APK as the request body, at most 200 MB), replacing the previous one. |
 
 ### How sync works
 

@@ -25,6 +25,14 @@
     <string name="delete_list_title">Usunąć listę „%1$s”?</string>
     <string name="delete_list_text">Lista zniknie ze wszystkich urządzeń razem z pozycjami.</string>
 
+    <!-- App update -->
+    <string name="update_available">Dostępna jest wersja %1$s.</string>
+    <string name="update_install">Aktualizuj</string>
+    <string name="update_downloading">Pobieranie aktualizacji… %1$d%%</string>
+    <string name="update_installing">Instalowanie aktualizacji… Aplikacja się zamknie; otwórz ją potem ponownie.</string>
+    <string name="update_failed">Aktualizacja nie powiodła się.</string>
+    <string name="update_retry">Spróbuj ponownie</string>
+
     <!-- Single list screen -->
     <string name="list_empty">Lista jest pusta.\nDopisz pierwszą pozycję na dole ekranu.</string>
     <string name="delete_checked">Usuń odhaczone</string>

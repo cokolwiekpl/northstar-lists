@@ -1,6 +1,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { backup, openDb } from './db.ts';
+import { createReleases, ReleaseError } from './release.ts';
 import { createHistory, historyKey, type HistoryInput, type HistoryRow } from './history.ts';
 
 export interface Options {
@@ -56,6 +58,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Unchecking an item counts as using its word again only if it had been checked for at least this long. */
 const REUSE_AFTER_CHECKED_MS = 60 * 60 * 1000;
 const HISTORY_EXPIRY_EVERY_MS = DAY_MS / 4;
+
+/** The server's own version, from package.json; reported by `health` so a release can wait for a deployment. */
+const VERSION = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
 const sha = (s: string) => createHash('sha256').update(s).digest();
 
@@ -336,6 +341,10 @@ export function createApp(opts: Options): { server: Server; close: () => void } 
     req.on('close', () => streams.delete(res));
   };
 
+  // ---------- app updates ----------
+
+  const releases = createReleases(opts.dataDir);
+
   // ---------- backups ----------
 
   const runBackup = () => {
@@ -358,12 +367,13 @@ export function createApp(opts: Options): { server: Server; close: () => void } 
   };
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
-    const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    const path = url.pathname;
     const route = `${req.method} ${path}`;
 
     switch (route) {
       case 'GET /api/health':
-        return json(res, 200, { ok: true, app: 'northstar-lists' });
+        return json(res, 200, { ok: true, app: 'northstar-lists', version: VERSION });
       case 'POST /api/login':
         return json(res, 200, login(await readJson(req)));
       case 'POST /api/logout':
@@ -375,6 +385,18 @@ export function createApp(opts: Options): { server: Server; close: () => void } 
       case 'GET /api/events':
         requireAuth(req);
         return openStream(req, res);
+      case 'GET /api/app': {
+        requireAuth(req);
+        const release = releases.latest();
+        if (!release) throw new HttpError(404, 'No app build on the server.');
+        return json(res, 200, release);
+      }
+      case 'GET /api/app/apk':
+        requireAuth(req);
+        return releases.download(res);
+      case 'PUT /api/app':
+        requireAuth(req);
+        return json(res, 200, await releases.upload(req, url.searchParams));
       default:
         throw new HttpError(404, 'Not found.');
     }
@@ -383,7 +405,7 @@ export function createApp(opts: Options): { server: Server; close: () => void } 
   const server = createServer((req, res) => {
     handle(req, res).catch((e: unknown) => {
       if (res.headersSent) return res.destroy();
-      if (e instanceof HttpError) return json(res, e.status, { error: e.message });
+      if (e instanceof HttpError || e instanceof ReleaseError) return json(res, e.status, { error: e.message });
       console.error(e);
       json(res, 500, { error: 'Server error.' });
     });
