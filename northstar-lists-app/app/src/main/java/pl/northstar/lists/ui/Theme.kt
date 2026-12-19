@@ -11,8 +11,9 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * App-specific colours that the Material colour scheme does not cover.
- * The blue accent is shared with Northstar Boards; apart from it the app stays calm:
- * light cards on a warm neutral background, with no coloured title bar.
+ * The colours follow the Northstar brand guide: cobalt for actions (ice blue on dark),
+ * night navy for text and for the dark theme. Gold is reserved for the star in the logo.
+ * Apart from the accent the app stays calm, with no coloured title bar.
  */
 data class Palette(
     val accent: Color,
@@ -45,16 +46,16 @@ private val LightPalette = Palette(
 )
 
 private val DarkPalette = Palette(
-    accent = Color(0xFF7D9BFF),
-    onAccent = Color(0xFF0E1220),
-    card = Color(0xFF1D2027),
-    cardDone = Color(0xFF17191F),
-    cardBorder = Color(0xFF2A2E37),
-    monogram = Color(0xFF26304D),
-    onMonogram = Color(0xFFC9D5FF),
-    field = Color(0xFF1D2027),
-    handle = Color(0xFF5D6270),
-    done = Color(0xFF6E7380),
+    accent = Color(0xFF8EA9FF),
+    onAccent = Color(0xFF101C37),
+    card = Color(0xFF1A2748),
+    cardDone = Color(0xFF142040),
+    cardBorder = Color(0xFF2A3860),
+    monogram = Color(0xFF263A78),
+    onMonogram = Color(0xFFD5DEFF),
+    field = Color(0xFF1A2748),
+    handle = Color(0xFF5A6690),
+    done = Color(0xFF7480A3),
 )
 
 val LocalPalette = staticCompositionLocalOf { LightPalette }
@@ -69,9 +70,9 @@ private val LightScheme = lightColorScheme(
     secondaryContainer = Color(0xFFE6ECFB),
     onSecondaryContainer = Color(0xFF23408F),
     background = Color(0xFFF5F5F1),
-    onBackground = Color(0xFF1B1D22),
+    onBackground = Color(0xFF101C37),
     surface = Color(0xFFF5F5F1),
-    onSurface = Color(0xFF1B1D22),
+    onSurface = Color(0xFF101C37),
     surfaceVariant = Color(0xFFEBEBE5),
     onSurfaceVariant = Color(0xFF61646C),
     surfaceContainerLowest = Color.White,
@@ -85,27 +86,27 @@ private val LightScheme = lightColorScheme(
 )
 
 private val DarkScheme = darkColorScheme(
-    primary = Color(0xFF7D9BFF),
-    onPrimary = Color(0xFF0E1220),
-    primaryContainer = Color(0xFF26304D),
-    onPrimaryContainer = Color(0xFFC9D5FF),
-    secondary = Color(0xFFB4BED8),
-    onSecondary = Color(0xFF1E2638),
-    secondaryContainer = Color(0xFF26304D),
-    onSecondaryContainer = Color(0xFFC9D5FF),
-    background = Color(0xFF121418),
-    onBackground = Color(0xFFE6E7EA),
-    surface = Color(0xFF121418),
-    onSurface = Color(0xFFE6E7EA),
-    surfaceVariant = Color(0xFF1D2027),
-    onSurfaceVariant = Color(0xFF9DA2AE),
-    surfaceContainerLowest = Color(0xFF0E1013),
-    surfaceContainerLow = Color(0xFF17191F),
-    surfaceContainer = Color(0xFF1D2027),
-    surfaceContainerHigh = Color(0xFF242832),
-    surfaceContainerHighest = Color(0xFF2E333E),
-    outline = Color(0xFF6E7380),
-    outlineVariant = Color(0xFF2A2E37),
+    primary = Color(0xFF8EA9FF),
+    onPrimary = Color(0xFF101C37),
+    primaryContainer = Color(0xFF263A78),
+    onPrimaryContainer = Color(0xFFD5DEFF),
+    secondary = Color(0xFFB7C3E4),
+    onSecondary = Color(0xFF101C37),
+    secondaryContainer = Color(0xFF263A78),
+    onSecondaryContainer = Color(0xFFD5DEFF),
+    background = Color(0xFF101C37),
+    onBackground = Color(0xFFE8ECF8),
+    surface = Color(0xFF101C37),
+    onSurface = Color(0xFFE8ECF8),
+    surfaceVariant = Color(0xFF1A2748),
+    onSurfaceVariant = Color(0xFFA3ADC8),
+    surfaceContainerLowest = Color(0xFF0C162D),
+    surfaceContainerLow = Color(0xFF142040),
+    surfaceContainer = Color(0xFF1A2748),
+    surfaceContainerHigh = Color(0xFF213058),
+    surfaceContainerHighest = Color(0xFF2A3A66),
+    outline = Color(0xFF7480A3),
+    outlineVariant = Color(0xFF2A3860),
     error = Color(0xFFFF7B6E),
 )
 

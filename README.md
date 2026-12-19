@@ -4,6 +4,13 @@ Shopping lists, packing lists and other simple checklists, kept on your own serv
 
 It is built for one person or one household that wants the same lists on every phone and wants to know where the data lives.
 
+<p align="center">
+  <img src="docs/screenshots/lists.png" width="200" alt="Overview of all lists">
+  <img src="docs/screenshots/list.png" width="200" alt="A shopping list with some items checked off">
+  <img src="docs/screenshots/suggestions.png" width="200" alt="Suggestions shown while typing a new item">
+  <img src="docs/screenshots/history.png" width="200" alt="Suggestion history screen">
+</p>
+
 ## What makes it different
 
 - **Your data stays with you.** Lists are stored in a SQLite file on your server and nowhere else. There is no sign-up; each phone is connected once with the server address and a single password.

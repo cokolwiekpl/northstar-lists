@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="window_background">#121418</color>
+    <color name="window_background">#101C37</color>
 
     <style name="Theme.NorthstarLists" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>

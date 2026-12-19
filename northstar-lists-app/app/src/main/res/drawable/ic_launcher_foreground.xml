@@ -1,21 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A north star above two list lines. The drawing fits inside the 66dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:pathData="M54,26Q56.2,37.8 68,40Q56.2,42.2 54,54Q51.8,42.2 40,40Q51.8,37.8 54,26Z"
-        android:fillColor="#F2C14E" />
-    <path
-        android:pathData="M36,64h36"
-        android:strokeWidth="5"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round" />
-    <path
-        android:pathData="M43,75h22"
-        android:strokeWidth="5"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round" />
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="30" android:translateY="31.44"
+        android:scaleX="0.48" android:scaleY="0.48">
+        <path android:fillColor="#F2C14E" android:pathData="M50 0 Q54 18 57 20 Q60 23 75 26 Q60 29 57 32 Q54 35 50 52 Q46 35 43 32 Q40 29 25 26 Q40 23 43 20 Q46 17 50 0 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M4 59 H19 V74 H4 Z M28 59 H96 L87 74 H28 Z M4 82 H19 V97 H4 Z M28 82 H82 L73 97 H28 Z" />
+    </group>
 </vector>

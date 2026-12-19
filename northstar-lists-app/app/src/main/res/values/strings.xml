@@ -2,6 +2,8 @@
 <!-- Default (English) texts. Every string here must also exist in values-pl/strings.xml. -->
 <resources>
     <string name="app_name">Lists</string>
+    <!-- The product name as written in the logo; not translated. -->
+    <string name="brand_name" translatable="false">Northstar Lists</string>
 
     <!-- Shared -->
     <string name="cancel">Cancel</string>

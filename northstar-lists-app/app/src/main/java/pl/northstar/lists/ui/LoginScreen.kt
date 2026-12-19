@@ -1,9 +1,11 @@
 package pl.northstar.lists.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -62,7 +65,7 @@ fun LoginScreen(container: AppContainer) {
         }
     }
 
-    Scaffold(topBar = { AppBar(stringResource(R.string.app_name)) }) { padding ->
+    Scaffold { padding ->
         Column(
             modifier = Modifier
                 .padding(padding)
@@ -72,6 +75,12 @@ fun LoginScreen(container: AppContainer) {
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // The full logo stands in for a title bar; it has a light and a night variant.
+            Image(
+                painter = painterResource(R.drawable.northstar_lists_logo),
+                contentDescription = stringResource(R.string.brand_name),
+                modifier = Modifier.padding(top = 8.dp, bottom = 16.dp).height(32.dp),
+            )
             Text(stringResource(R.string.login_title), style = MaterialTheme.typography.headlineSmall)
             Text(stringResource(R.string.login_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(
