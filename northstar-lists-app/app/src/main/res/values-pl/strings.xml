@@ -56,6 +56,31 @@
     <!-- Suggestion history screen -->
     <string name="history_title">Historia podpowiedzi</string>
     <string name="history_empty">Nic jeszcze nie zapamiętano.\nPozycje dodawane do list pojawią się tutaj i będą podpowiadane podczas pisania.</string>
+    <string name="history_intro">To słowa, które aplikacja podpowiada podczas pisania. Dopisują się same, gdy dodajesz pozycje do list. Dotknij słowa, aby je poprawić lub usunąć; nie zmienia to pozycji na listach.</string>
+    <string name="history_rules">Słowo użyte raz znika po miesiącu bez użycia, a powtarzane po roku. Słowo, które jest na liście, zostaje.</string>
+    <string name="history_row_info">%1$s · %2$s</string>
+    <plurals name="history_uses">
+        <item quantity="one">Użyto %1$d raz</item>
+        <item quantity="few">Użyto %1$d razy</item>
+        <item quantity="many">Użyto %1$d razy</item>
+        <item quantity="other">Użyto %1$d raza</item>
+    </plurals>
+    <string name="history_last_today">ostatnio dzisiaj</string>
+    <string name="history_last_yesterday">ostatnio wczoraj</string>
+    <plurals name="history_last_days">
+        <item quantity="one">ostatnio %1$d dzień temu</item>
+        <item quantity="few">ostatnio %1$d dni temu</item>
+        <item quantity="many">ostatnio %1$d dni temu</item>
+        <item quantity="other">ostatnio %1$d dnia temu</item>
+    </plurals>
+    <string name="history_on_list">Jest na liście</string>
+    <string name="history_expires_soon">Wkrótce zniknie</string>
+    <plurals name="history_expires">
+        <item quantity="one">Zniknie za ok. %1$d dzień</item>
+        <item quantity="few">Zniknie za ok. %1$d dni</item>
+        <item quantity="many">Zniknie za ok. %1$d dni</item>
+        <item quantity="other">Zniknie za ok. %1$d dnia</item>
+    </plurals>
     <string name="history_edit">Edytuj podpowiedź</string>
     <string name="history_clear">Wyczyść wszystko</string>
     <string name="history_clear_title">Wyczyścić całą historię?</string>

@@ -54,6 +54,25 @@
     <!-- Suggestion history screen -->
     <string name="history_title">Suggestion history</string>
     <string name="history_empty">Nothing is remembered yet.\nItems you add to your lists will show up here and be suggested as you type.</string>
+    <string name="history_intro">These are the words the app suggests as you type. They are added on their own when you add items to your lists. Tap a word to correct or delete it; this doesn’t change the items on your lists.</string>
+    <string name="history_rules">A word used once disappears after a month without use, a repeated one after a year. A word that is on a list stays.</string>
+    <string name="history_row_info">%1$s · %2$s</string>
+    <plurals name="history_uses">
+        <item quantity="one">Used %1$d time</item>
+        <item quantity="other">Used %1$d times</item>
+    </plurals>
+    <string name="history_last_today">last used today</string>
+    <string name="history_last_yesterday">last used yesterday</string>
+    <plurals name="history_last_days">
+        <item quantity="one">last used %1$d day ago</item>
+        <item quantity="other">last used %1$d days ago</item>
+    </plurals>
+    <string name="history_on_list">On a list</string>
+    <string name="history_expires_soon">Disappears soon</string>
+    <plurals name="history_expires">
+        <item quantity="one">Disappears in about %1$d day</item>
+        <item quantity="other">Disappears in about %1$d days</item>
+    </plurals>
     <string name="history_edit">Edit suggestion</string>
     <string name="history_clear">Clear all</string>
     <string name="history_clear_title">Clear the whole history?</string>

@@ -106,4 +106,20 @@ class HistoryTest {
         assertTrue(merged.deleted)
         assertFalse(merged.dirty)
     }
+
+    @Test
+    fun `a word used once is due after a month and a repeated one after a year`() {
+        assertEquals(30, daysUntilForgotten(word("Milk"), now))
+        assertEquals(5, daysUntilForgotten(word("Milk", daysAgo = 25), now))
+        assertEquals(0, daysUntilForgotten(word("Milk", daysAgo = 30), now))
+        assertEquals(-3, daysUntilForgotten(word("Milk", daysAgo = 33), now))
+        assertEquals(335, daysUntilForgotten(word("Milk", count = 2, daysAgo = 30), now))
+    }
+
+    @Test
+    fun `part of a day left counts as a whole day and part of a day past as none`() {
+        val row = word("Milk", daysAgo = 29)
+        assertEquals(1, daysUntilForgotten(row, now + day / 2))
+        assertEquals(29, daysSinceUse(row, now + day / 2))
+    }
 }

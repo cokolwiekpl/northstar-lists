@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -31,6 +32,9 @@ class Repository(
 
     val lists: Flow<List<ListEntity>> = dao.observeLists()
     val history: Flow<List<HistoryEntity>> = dao.observeHistory()
+
+    /** The keys of the words that are on some list right now. */
+    val listedKeys: Flow<Set<String>> = dao.observeListedTexts().map { texts -> texts.mapTo(HashSet(), ::historyKey) }
     val dirtyCount: Flow<Int> = dao.observeDirtyCount()
 
     fun observeList(id: String): Flow<ListEntity?> = dao.observeList(id)

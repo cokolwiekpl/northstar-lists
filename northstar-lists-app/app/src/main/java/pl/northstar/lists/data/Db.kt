@@ -63,6 +63,13 @@ interface ListsDao {
     @Query("SELECT * FROM history WHERE deleted = 0")
     fun observeHistory(): Flow<List<HistoryEntity>>
 
+    /** The texts of every item that is on a list right now; a word among them is never forgotten. */
+    @Query(
+        "SELECT DISTINCT items.text FROM items JOIN lists ON lists.id = items.listId " +
+            "WHERE items.deleted = 0 AND lists.deleted = 0",
+    )
+    fun observeListedTexts(): Flow<List<String>>
+
     @Query("SELECT * FROM history")
     suspend fun history(): List<HistoryEntity>
 
