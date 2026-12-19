@@ -50,4 +50,6 @@ After the first install you do not need to copy APK files around. Raise the app 
 
 ## License
 
-Released under the [MIT License](LICENSE).
+The source code is released under the [MIT License](LICENSE).
+
+The Northstar name, logos, app icon and other brand artwork are not covered by that license and remain the property of their author, all rights reserved. In this repository that means the launcher icon and logo drawables in `northstar-lists-app/app/src/main/res/` (`ic_launcher_foreground.xml`, `northstar_lists_logo.xml`). If you publish a modified version of the app, replace them with your own.
