@@ -43,6 +43,7 @@
         <item quantity="one">%1$d checked item will disappear from the list on every device.</item>
         <item quantity="other">%1$d checked items will disappear from the list on every device.</item>
     </plurals>
+    <string name="check_all">Check all</string>
     <string name="uncheck_all">Uncheck all</string>
     <string name="edit_item">Edit item</string>
     <string name="action_check">Check</string>

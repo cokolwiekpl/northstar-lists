@@ -8,7 +8,7 @@ Simple lists (groceries, things to pack and so on) for one person across several
 - Tapping an item checks it off (strikethrough); a long press opens editing and deletion.
 - The “Add item…” field at the bottom adds an item to the top of the list and suggests previously used items. Entering an item that is already on the list moves it back to the top, unchecked, instead of duplicating it.
 - Suggestions come from one history shared by all lists and devices: words used often and recently come first, and words nobody uses are forgotten after a while (see the server README). A long press on a suggestion removes it. The clock icon on the main screen opens the whole history: each word shows how many times and how recently it was used, whether it is on a list, and when it is about to be forgotten. There a tap on a word corrects or deletes it and the bin icon clears everything; none of this changes the items on your lists.
-- The bin icon in the title bar deletes checked items; the menu next to it has “Uncheck all”, rename and delete list.
+- The bin icon in the title bar deletes checked items; the menu next to it has “Check all”, “Uncheck all”, rename and delete list.
 - On the main screen, a long press on a list card opens rename and delete.
 - Dark theme following the system setting.
 - English and Polish (see below).

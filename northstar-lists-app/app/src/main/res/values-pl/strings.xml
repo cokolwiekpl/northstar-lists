@@ -43,6 +43,7 @@
         <item quantity="many">%1$d odhaczonych pozycji zniknie z listy na wszystkich urządzeniach.</item>
         <item quantity="other">%1$d odhaczonej pozycji zniknie z listy na wszystkich urządzeniach.</item>
     </plurals>
+    <string name="check_all">Zaznacz wszystkie</string>
     <string name="uncheck_all">Odznacz wszystkie</string>
     <string name="edit_item">Edytuj pozycję</string>
     <string name="action_check">Odhacz</string>

@@ -148,9 +148,12 @@ class Repository(
         }
     }
 
-    fun uncheckAll(listId: String) = write { now ->
+    /** Checks or unchecks every item; the ones already in that state are left alone, so they are not sent again. */
+    fun setAllChecked(listId: String, checked: Boolean) = write { now ->
         for (item in items(listId)) {
-            if (item.checked) upsertItem(item.copy(checked = false, checkedAt = stamp(item.checkedAt, now), dirty = true))
+            if (item.checked != checked) {
+                upsertItem(item.copy(checked = checked, checkedAt = stamp(item.checkedAt, now), dirty = true))
+            }
         }
     }
 
