@@ -127,22 +127,24 @@ fun ListScreen(container: AppContainer, listId: String, onBack: () -> Unit) {
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.check_all)) },
-                            trailingIcon = { Icon(AppIcons.DoneAll, null) },
+                            leadingIcon = { Icon(AppIcons.DoneAll, null) },
                             enabled = checkedCount < items.size,
                             onClick = { menu = false; repo.setAllChecked(listId, true) },
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.uncheck_all)) },
-                            trailingIcon = { Icon(AppIcons.RemoveDone, null) },
+                            leadingIcon = { Icon(AppIcons.RemoveDone, null) },
                             enabled = checkedCount > 0,
                             onClick = { menu = false; repo.setAllChecked(listId, false) },
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.rename_list)) },
+                            leadingIcon = { Icon(AppIcons.Edit, null) },
                             onClick = { menu = false; renaming = true },
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.delete_list)) },
+                            leadingIcon = { Icon(AppIcons.Delete, null) },
                             onClick = { menu = false; deletingList = true },
                         )
                     }
