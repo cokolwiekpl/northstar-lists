@@ -3,6 +3,7 @@ package pl.northstar.lists.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -20,8 +21,24 @@ import kotlin.coroutines.resume
 /** The server responded with an error. The UI shows a translated message based on [code]. */
 class ApiException(val code: Int, message: String) : IOException(message)
 
-/** The address answers, but it is not a Northstar Lists server. */
-class NotListsServerException : IOException("No Northstar Lists server at this address.")
+/** The address answers, but not the way a Northstar Lists server does. */
+class NotListsServerException(cause: Throwable? = null) : IOException("No Northstar Lists server at this address.", cause)
+
+/** The format of everything exchanged with the server. */
+internal val wireJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+}
+
+/**
+ * Reads a successful response. One that makes no sense (e.g. a proxy's HTML page or a number out of
+ * range) counts as a failed connection, so callers handle it together with other network errors.
+ */
+internal inline fun <reified T> decodeResponse(body: String): T = try {
+    wireJson.decodeFromString<T>(body)
+} catch (e: SerializationException) {
+    throw NotListsServerException(e)
+}
 
 /** Adds https:// when the protocol is missing and strips trailing slashes. */
 fun normalizeUrl(input: String): String {
@@ -30,10 +47,6 @@ fun normalizeUrl(input: String): String {
 }
 
 class Api {
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 
     private val client = OkHttpClient.Builder()
@@ -47,25 +60,24 @@ class Api {
     /** Checks that the address belongs to a server of this app. */
     suspend fun health(baseUrl: String) {
         val body = call(Request.Builder().url("$baseUrl/api/health").build())
-        val app = runCatching { json.decodeFromString<HealthResponse>(body).app }.getOrDefault("")
-        if (app != "northstar-lists") throw NotListsServerException()
+        if (decodeResponse<HealthResponse>(body).app != "northstar-lists") throw NotListsServerException()
     }
 
     suspend fun login(baseUrl: String, password: String, device: String): LoginResponse =
-        json.decodeFromString(post("$baseUrl/api/login", null, json.encodeToString(LoginRequest(password, device))))
+        decodeResponse(post("$baseUrl/api/login", null, wireJson.encodeToString(LoginRequest(password, device))))
 
     suspend fun logout(session: Session) {
         post("${session.url}/api/logout", session.token, "{}")
     }
 
     suspend fun sync(session: Session, request: SyncRequest): SyncResponse =
-        json.decodeFromString(post("${session.url}/api/sync", session.token, json.encodeToString(request)))
+        decodeResponse(post("${session.url}/api/sync", session.token, wireJson.encodeToString(request)))
 
     /** The app build the server offers, or null when it has none (a server too old to keep builds included). */
     suspend fun appRelease(session: Session): AppRelease? {
         val request = Request.Builder().url("${session.url}/api/app").header("Authorization", "Bearer ${session.token}")
         return try {
-            json.decodeFromString<AppRelease>(call(request.build()))
+            decodeResponse<AppRelease>(call(request.build()))
         } catch (e: ApiException) {
             if (e.code == 404) null else throw e
         }
@@ -119,7 +131,7 @@ class Api {
         client.newCall(request).execute().use { response ->
             val body = response.body.string()
             if (!response.isSuccessful) {
-                val message = runCatching { json.decodeFromString<ErrorResponse>(body).error }.getOrDefault("")
+                val message = runCatching { wireJson.decodeFromString<ErrorResponse>(body).error }.getOrDefault("")
                 throw ApiException(response.code, message.ifEmpty { "HTTP ${response.code}" })
             }
             body

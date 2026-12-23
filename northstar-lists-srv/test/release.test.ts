@@ -1,7 +1,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
@@ -73,6 +73,29 @@ test('a bad upload is rejected and the previous build stays', async () => {
   assert.equal((await upload('versionCode=3&versionName=bad name', apk(2))).status, 400);
   assert.equal((await upload('versionCode=3', apk(2))).status, 400);
 
+  const info = (await (await fetch(base + '/api/app', { headers: auth() })).json()) as { versionCode: number };
+  assert.equal(info.versionCode, 2);
+});
+
+test('a version code the app cannot read is rejected', async () => {
+  for (const code of ['2100000001', '3000000000', '9007199254740991', '1e99', 'Infinity', '2.5', '0', '-1']) {
+    assert.equal((await upload(`versionCode=${code}&versionName=0.3.0`, apk(2))).status, 400, code);
+  }
+});
+
+test('a failed write does not take the server down', async () => {
+  // A directory in place of the temporary file makes opening it for writing fail.
+  const blocked = join(dir, 'app', 'app.apk.part');
+  mkdirSync(blocked);
+  try {
+    // The connection may be cut before the error response gets through; both count as a refusal.
+    const status = await upload('versionCode=3&versionName=0.3.0', apk(2)).then((r) => r.status, () => 500);
+    assert.equal(status, 500);
+  } finally {
+    rmSync(blocked, { recursive: true, force: true });
+  }
+
+  assert.equal((await fetch(base + '/api/health')).status, 200);
   const info = (await (await fetch(base + '/api/app', { headers: auth() })).json()) as { versionCode: number };
   assert.equal(info.versionCode, 2);
 });

@@ -1,8 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { once } from 'node:events';
 import { join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 
 /*
  * The latest build of the Android app, kept next to the database so that the app can update itself.
@@ -13,6 +13,8 @@ import { join } from 'node:path';
  */
 
 const MAX_APK_BYTES = 200 * 1024 * 1024;
+/** The highest version code Google Play accepts; the app reads the code as a 32-bit number. */
+const MAX_VERSION_CODE = 2_100_000_000;
 
 /** What the app is told about the build on the server. */
 export interface Release {
@@ -51,28 +53,33 @@ export function createReleases(dataDir: string) {
   const upload = async (req: IncomingMessage, query: URLSearchParams): Promise<Release> => {
     const versionCode = Number(query.get('versionCode'));
     const versionName = query.get('versionName') ?? '';
-    if (!Number.isSafeInteger(versionCode) || versionCode < 1) throw new ReleaseError(400, 'Invalid versionCode.');
+    if (!Number.isInteger(versionCode) || versionCode < 1 || versionCode > MAX_VERSION_CODE) {
+      throw new ReleaseError(400, 'Invalid versionCode.');
+    }
     if (!/^[0-9A-Za-z.+_-]{1,40}$/.test(versionName)) throw new ReleaseError(400, 'Invalid versionName.');
 
     mkdirSync(dir, { recursive: true });
     const hash = createHash('sha256');
-    const out = createWriteStream(incoming);
     let size = 0;
     let start = Buffer.alloc(0);
     try {
-      for await (const chunk of req as AsyncIterable<Buffer>) {
-        size += chunk.length;
-        if (size > MAX_APK_BYTES) throw new ReleaseError(413, 'File too large.');
-        if (start.length < 2) start = Buffer.concat([start, chunk]).subarray(0, 2);
-        hash.update(chunk);
-        if (!out.write(chunk)) await once(out, 'drain');
-      }
-      out.end();
-      await once(out, 'finish');
+      // pipeline also reports a failed write (e.g. a full disk), which would otherwise end the whole process.
+      await pipeline(
+        req,
+        async function* (chunks: AsyncIterable<Buffer>) {
+          for await (const chunk of chunks) {
+            size += chunk.length;
+            if (size > MAX_APK_BYTES) throw new ReleaseError(413, 'File too large.');
+            if (start.length < 2) start = Buffer.concat([start, chunk]).subarray(0, 2);
+            hash.update(chunk);
+            yield chunk;
+          }
+        },
+        createWriteStream(incoming),
+      );
       // An APK is a zip archive.
       if (start.toString('latin1') !== 'PK') throw new ReleaseError(400, 'Not an APK file.');
     } catch (e) {
-      out.destroy();
       rmSync(incoming, { force: true });
       throw e;
     }

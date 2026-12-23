@@ -74,6 +74,8 @@ After restoring an older copy of the database, open the app on each device: a de
 
 Change `APP_PASSWORD` in the stack variables and redeploy. Every device is signed out and asks for the new password; the lists on them stay.
 
+A device that has not contacted the server for 90 days is signed out the same way, so a lost or forgotten phone does not keep its access forever.
+
 ## Local development
 
 Requires Node.js 24. The server has no npm dependencies; `npm install` is only needed for type checking.
@@ -99,13 +101,13 @@ Every request except `health` and `login` needs an `Authorization: Bearer <token
 | Request | Meaning |
 | --- | --- |
 | `GET /api/health` | Checks that the server is up; also reports the server's version from `package.json`. |
-| `POST /api/login` | `{password, device}` → `{token, serverId}`. At most 20 failed attempts per 15 minutes. |
+| `POST /api/login` | `{password, device}` → `{token, serverId}`. At most 20 failed attempts per 15 minutes. The token stops working after 90 days without a request. |
 | `POST /api/logout` | Revokes the token. |
 | `POST /api/sync` | `{since, lists, items, history}` → `{serverId, rev, lists, items, history}`. Accepts the device's changes and returns rows changed after `since`. |
 | `GET /api/events` | SSE stream: the current change number after connecting and after every change. |
 | `GET /api/app` | `{versionCode, versionName, size, sha256}` of the app build on the server; 404 when there is none. |
 | `GET /api/app/apk` | Downloads that build. |
-| `PUT /api/app?versionCode=…&versionName=…` | Uploads a new build (the APK as the request body, at most 200 MB), replacing the previous one. |
+| `PUT /api/app?versionCode=…&versionName=…` | Uploads a new build (the APK as the request body, at most 200 MB; `versionCode` at most 2100000000), replacing the previous one. |
 
 ### How sync works
 

@@ -55,6 +55,8 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 20;
 const KEEPALIVE_MS = 25 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** A device that has not contacted the server for this long has to sign in again. */
+const SESSION_TTL_MS = 90 * DAY_MS;
 /** Unchecking an item counts as using its word again only if it had been checked for at least this long. */
 const REUSE_AFTER_CHECKED_MS = 60 * 60 * 1000;
 const HISTORY_EXPIRY_EVERY_MS = DAY_MS / 4;
@@ -130,6 +132,7 @@ export function createApp(opts: Options): { server: Server; close: () => void } 
     'INSERT INTO sessions (token_hash, device, created_at, last_seen_at) VALUES (?, ?, ?, ?)',
   );
   const deleteSession = db.prepare('DELETE FROM sessions WHERE token_hash = ?');
+  const deleteUnusedSessions = db.prepare('DELETE FROM sessions WHERE last_seen_at < ?');
 
   const tokenHash = (req: IncomingMessage): string | null => {
     const m = /^Bearer (.+)$/.exec(req.headers.authorization ?? '');
@@ -139,7 +142,7 @@ export function createApp(opts: Options): { server: Server; close: () => void } 
   const requireAuth = (req: IncomingMessage): string => {
     const hash = tokenHash(req);
     const session = hash && (findSession.get(hash) as { last_seen_at: number } | undefined);
-    if (!hash || !session) throw new HttpError(401, 'Unauthorized.');
+    if (!hash || !session || now() - session.last_seen_at > SESSION_TTL_MS) throw new HttpError(401, 'Unauthorized.');
     if (now() - session.last_seen_at > 60 * 60 * 1000) touchSession.run(now(), hash);
     return hash;
   };
@@ -158,6 +161,7 @@ export function createApp(opts: Options): { server: Server; close: () => void } 
       loginFailures.push(t);
       throw new HttpError(401, 'Wrong password.');
     }
+    deleteUnusedSessions.run(t - SESSION_TTL_MS);
     const device = typeof b.device === 'string' ? b.device.slice(0, 100) : '';
     const token = randomBytes(32).toString('base64url');
     insertSession.run(sha(token).toString('hex'), device, t, t);
@@ -405,6 +409,8 @@ export function createApp(opts: Options): { server: Server; close: () => void } 
   const server = createServer((req, res) => {
     handle(req, res).catch((e: unknown) => {
       if (res.headersSent) return res.destroy();
+      // The rest of an abandoned request body is never read, so the connection cannot carry another request.
+      if (req.destroyed && !req.complete) res.setHeader('Connection', 'close');
       if (e instanceof HttpError || e instanceof ReleaseError) return json(res, e.status, { error: e.message });
       console.error(e);
       json(res, 500, { error: 'Server error.' });

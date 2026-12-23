@@ -275,9 +275,11 @@ test('unused words are forgotten: after a month when used once, after a year whe
   assert.equal((await word(a, 'Once'))?.count, 1);
 
   state.clock += 365 * DAY;
-  assert.equal(await word(a, 'Repeated'), undefined);
-  assert.equal(await word(a, 'Once'), undefined);
-  assert.ok(await word(a, 'Still listed'));
+  // The first session has expired by now.
+  const b = await login();
+  assert.equal(await word(b, 'Repeated'), undefined);
+  assert.equal(await word(b, 'Once'), undefined);
+  assert.ok(await word(b, 'Still listed'));
 });
 
 test('invalid history rows are rejected', async () => {

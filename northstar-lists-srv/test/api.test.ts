@@ -169,6 +169,25 @@ test('signing out invalidates the token', async () => {
   assert.equal((await post('/api/sync', { since: 0 }, a)).status, 401);
 });
 
+test('a device unused for 90 days has to sign in again', async () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const used = await login();
+  const unused = await login();
+
+  clock += 60 * DAY;
+  assert.equal((await post('/api/sync', { since: 0 }, used)).status, 200);
+  clock += 31 * DAY;
+  // 31 days since the last request of one device, 91 of the other.
+  assert.equal((await post('/api/sync', { since: 0 }, used)).status, 200);
+  assert.equal((await post('/api/sync', { since: 0 }, unused)).status, 401);
+  assert.equal((await fetch(base + '/api/events', { headers: { Authorization: `Bearer ${unused}` } })).status, 401);
+
+  // Signing in clears the expired session away and leaves the one in use.
+  await login();
+  assert.equal((await post('/api/sync', { since: 0 }, unused)).status, 401);
+  assert.equal((await post('/api/sync', { since: 0 }, used)).status, 200);
+});
+
 test('signing in is blocked after 20 failed attempts, then unblocked', async () => {
   for (let i = 0; i < 20; i++) await post('/api/login', { password: 'wrong' });
   assert.equal((await post('/api/login', { password: PASSWORD })).status, 429);
